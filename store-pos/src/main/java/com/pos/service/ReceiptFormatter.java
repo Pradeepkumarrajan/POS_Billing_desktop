@@ -1,6 +1,8 @@
 package com.pos.service;
 
 import com.pos.dao.BillDao.SavedBill;
+import com.pos.dao.ShopProfileDao;
+import com.pos.model.ShopProfile;
 import com.pos.model.BillItem;
 import com.pos.service.BillCalculator.Totals;
 
@@ -25,8 +27,11 @@ public final class ReceiptFormatter {
 
     public static String format(SavedBill b, List<BillItem> items, Totals t, String mode, boolean taxInclusive) {
         StringBuilder sb = new StringBuilder();
-        sb.append(center("MY SUPER STORE")).append('\n');
-        sb.append(center("Coimbatore")).append('\n');
+        ShopProfile shop = new ShopProfileDao().get();
+        appendCentered(sb, shop.shopName().isBlank() ? "SHOP NAME NOT SET" : shop.shopName());
+        appendCentered(sb, shop.fullAddress());
+        appendCentered(sb, shop.contactLine());
+        appendCentered(sb, shop.gstLine());
         sb.append("-".repeat(W)).append('\n');
         String when = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")
                 .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(b.createdAt()));
@@ -48,7 +53,19 @@ public final class ReceiptFormatter {
         sb.append(lr("TOTAL", t.grandTotal().toPlainString())).append('\n');
         sb.append(lr("Paid by", mode)).append('\n');
         sb.append("-".repeat(W)).append('\n');
-        sb.append(center("Thank you! Visit again")).append('\n');
+        sb.append(center(shop.footerMessage().isBlank() ? "Thank you! Visit again" : shop.footerMessage())).append('\n');
         return sb.toString();
+    }
+
+    private static void appendCentered(StringBuilder sb, String value) {
+        if (value == null || value.isBlank()) return;
+        String text = value.trim();
+        while (text.length() > W) {
+            int cut = text.lastIndexOf(' ', W);
+            if (cut < 1) cut = W;
+            sb.append(center(text.substring(0, cut))).append('\n');
+            text = text.substring(cut).trim();
+        }
+        if (!text.isBlank()) sb.append(center(text)).append('\n');
     }
 }

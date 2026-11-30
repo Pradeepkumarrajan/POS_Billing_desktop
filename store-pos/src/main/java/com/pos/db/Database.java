@@ -692,6 +692,34 @@ public final class Database {
             """);
 
             // =====================================
+            // SHOP / BUSINESS PROFILE
+            // =====================================
+
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS shop_profile (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    shop_name TEXT NOT NULL DEFAULT '',
+                    address_line1 TEXT DEFAULT '',
+                    address_line2 TEXT DEFAULT '',
+                    city TEXT DEFAULT '',
+                    state TEXT DEFAULT '',
+                    pin_code TEXT DEFAULT '',
+                    phone TEXT DEFAULT '',
+                    email TEXT DEFAULT '',
+                    gstin TEXT DEFAULT '',
+                    state_code TEXT DEFAULT '',
+                    footer_message TEXT DEFAULT 'Thank you for your business!',
+                    updated_at INTEGER NOT NULL DEFAULT 0
+                )
+            """);
+
+            s.execute("""
+                INSERT OR IGNORE INTO shop_profile
+                (id, shop_name, footer_message, updated_at)
+                VALUES (1, '', 'Thank you for your business!', 0)
+            """);
+
+            // =====================================
             // SEED DATA
             // =====================================
 

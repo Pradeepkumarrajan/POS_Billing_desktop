@@ -82,6 +82,7 @@ private JScrollPane sidebar() {
 
     if (user.isAdmin()) {
         nav(side, "Invoice Reports", false, this::openInvoiceReports);
+        nav(side, "Reports & Analytics", false, this::openReports);
     }
 
     // ================= MANAGEMENT =================
@@ -116,6 +117,9 @@ private JScrollPane sidebar() {
 
         nav(side, "DC Register", false,
                 this::openDeliveryChallanRegister);
+
+        nav(side, "Shop Settings", false,
+                this::openShopSettings);
     }
 
     // ================= PROFILE =================
@@ -630,11 +634,22 @@ private JScrollPane sidebar() {
                     this::openDeliveryChallanRegister
             ));
 
-            cards.add(comingCard(
-                    "Reports & analytics",
-                    "Sales, stock, GST and profit insights",
-                    "COMING SOON",
-                    "R"
+            cards.add(actionCard(
+                    "Reports & Analytics",
+                    "Generate sales, item-wise, payment, GST, purchase, stock and DC reports",
+                    "Open reports",
+                    new Color(0, 150, 143),
+                    "R",
+                    this::openReports
+            ));
+
+            cards.add(actionCard(
+                    "Shop Settings",
+                    "Update shop name, address, contact details and GSTIN used across documents",
+                    "Manage shop details",
+                    new Color(66, 105, 174),
+                    "S",
+                    this::openShopSettings
             ));
         }
 
@@ -682,6 +697,39 @@ private JScrollPane sidebar() {
         InvoiceReportFrame frame = new InvoiceReportFrame();
 
         frame.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        frame.setLocationRelativeTo(this);
+        frame.setVisible(true);
+    }
+
+    // ================= REPORTS NAVIGATION =================
+
+    private void openReports() {
+
+        if (!user.isAdmin()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "You do not have permission to access Reports & Analytics.",
+                    "Access denied",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
+        ReportsDashboardFrame frame = new ReportsDashboardFrame();
+        frame.setLocationRelativeTo(this);
+        frame.setVisible(true);
+    }
+
+    // ================= SHOP SETTINGS NAVIGATION =================
+
+    private void openShopSettings() {
+        if (!user.isAdmin()) {
+            JOptionPane.showMessageDialog(this,
+                    "You do not have permission to access Shop Settings.",
+                    "Access denied", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        ShopSettingsFrame frame = new ShopSettingsFrame();
         frame.setLocationRelativeTo(this);
         frame.setVisible(true);
     }

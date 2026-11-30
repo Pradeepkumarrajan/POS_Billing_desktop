@@ -1,8 +1,15 @@
 package com.pos.ui;
 
 import com.pos.dao.InvoiceReportDao;
+import com.pos.dao.ShopProfileDao;
+import com.pos.model.ShopProfile;
+import com.pos.service.ShopTablePrinter;
 import com.pos.dao.InvoiceReportDao.InvoiceRow;
 import com.pos.dao.InvoiceReportDao.Summary;
+import java.awt.print.PageFormat;
+import java.awt.print.PrinterJob;
+import java.awt.print.PrinterException;
+import java.text.MessageFormat;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -111,5 +118,34 @@ public class InvoiceReportFrame extends JFrame {
             "\nTax: "+money(r.tax())+"\nGrand Total: "+money(r.grandTotal())+"\nPaid: "+money(r.paid())+"\nBalance: "+money(r.balance())+"\nStatus: "+r.status();
         JOptionPane.showMessageDialog(this,msg,"Invoice Details",JOptionPane.INFORMATION_MESSAGE);
     }
-    private void printTable(){try{boolean done=table.print(JTable.PrintMode.FIT_WIDTH,new java.text.MessageFormat("SmartPOS - Invoice Report"),new java.text.MessageFormat("Page {0}"));if(done)JOptionPane.showMessageDialog(this,"Report sent to print dialog.");}catch(Exception ex){JOptionPane.showMessageDialog(this,"Print failed: "+ex.getMessage());}}
+  private void printTable() {
+
+    try {
+        PrinterJob job = PrinterJob.getPrinterJob();
+
+        PageFormat pageFormat = job.defaultPage();
+        pageFormat.setOrientation(PageFormat.PORTRAIT);
+
+        job.setPrintable(
+                table.getPrintable(
+                        JTable.PrintMode.FIT_WIDTH,
+                        new MessageFormat("SmartPOS - Invoice Report"),
+                        new MessageFormat("Page {0}")
+                ),
+                pageFormat
+        );
+
+        if (job.printDialog()) {
+            job.print();
+        }
+
+    } catch (PrinterException ex) {
+        JOptionPane.showMessageDialog(
+                this,
+                "Unable to print report: " + ex.getMessage(),
+                "Print Error",
+                JOptionPane.ERROR_MESSAGE
+        );
+    }
+}
 }
