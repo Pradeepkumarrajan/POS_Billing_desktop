@@ -1,0 +1,54 @@
+package com.pos.service;
+
+import com.pos.dao.BillDao.SavedBill;
+import com.pos.model.BillItem;
+import com.pos.service.BillCalculator.Totals;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+/** Plain-text 40 column receipt. Later: send same layout to an ESC/POS thermal printer. */
+public final class ReceiptFormatter {
+    private static final int W = 40;
+    private ReceiptFormatter() {}
+
+    private static String center(String s) {
+        int pad = Math.max(0, (W - s.length()) / 2);
+        return " ".repeat(pad) + s;
+    }
+    private static String lr(String l, String r) {
+        int gap = Math.max(1, W - l.length() - r.length());
+        return l + " ".repeat(gap) + r;
+    }
+
+    public static String format(SavedBill b, List<BillItem> items, Totals t, String mode, boolean taxInclusive) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(center("MY SUPER STORE")).append('\n');
+        sb.append(center("Coimbatore")).append('\n');
+        sb.append("-".repeat(W)).append('\n');
+        String when = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")
+                .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(b.createdAt()));
+        sb.append(lr("Bill: " + b.billNo(), when.substring(0, 10))).append('\n');
+        sb.append(lr("", when.substring(11))).append('\n');
+        sb.append("-".repeat(W)).append('\n');
+        for (BillItem it : items) {
+            String name = it.getProduct().name();
+            if (name.length() > 20) name = name.substring(0, 20);
+            String right = it.getQty().stripTrailingZeros().toPlainString() + " x " + it.getRate().toPlainString()
+                    + "  " + BillCalculator.lineTotal(it, taxInclusive).toPlainString();
+            sb.append(lr(name, right)).append('\n');
+        }
+        sb.append("-".repeat(W)).append('\n');
+        sb.append(lr("Subtotal", t.subtotal().toPlainString())).append('\n');
+        sb.append(lr("Tax", t.tax().toPlainString())).append('\n');
+        if (t.discount().signum() != 0) sb.append(lr("Discount", "-" + t.discount().toPlainString())).append('\n');
+        sb.append(lr("Round off", t.roundOff().toPlainString())).append('\n');
+        sb.append(lr("TOTAL", t.grandTotal().toPlainString())).append('\n');
+        sb.append(lr("Paid by", mode)).append('\n');
+        sb.append("-".repeat(W)).append('\n');
+        sb.append(center("Thank you! Visit again")).append('\n');
+        return sb.toString();
+    }
+}

@@ -1,0 +1,65 @@
+package com.pos.dao;
+
+import com.pos.db.Database;
+import java.math.BigDecimal;
+import java.sql.*;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
+public class InvoiceReportDao {
+    public record InvoiceRow(String id, String invoiceNo, long createdAt, String cashier,
+                            BigDecimal subtotal, BigDecimal discount, BigDecimal tax,
+                            BigDecimal grandTotal, BigDecimal paid, BigDecimal balance,
+                            String paymentModes, String status) {}
+    public record Summary(int count, BigDecimal sales, BigDecimal paid, BigDecimal balance) {}
+
+    private static BigDecimal decimal(String s) {
+        try { return s == null || s.isBlank() ? BigDecimal.ZERO : new BigDecimal(s); }
+        catch (NumberFormatException ex) { return BigDecimal.ZERO; }
+    }
+
+    public List<InvoiceRow> search(LocalDate from, LocalDate to, String billNo, String cashier, String paymentStatus) {
+        long start = from.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        long end = to.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1;
+        String sql = """
+            SELECT b.id, b.bill_no, b.created_at, COALESCE(b.cashier,''), 
+                   COALESCE(b.subtotal,'0'), COALESCE(b.discount,'0'), COALESCE(b.tax_total,'0'),
+                   COALESCE(b.grand_total,'0'),
+                   COALESCE((SELECT SUM(CAST(p.amount AS NUMERIC)) FROM payment p WHERE p.bill_id=b.id),0),
+                   COALESCE((SELECT GROUP_CONCAT(DISTINCT p.mode) FROM payment p WHERE p.bill_id=b.id),'')
+            FROM bill b
+            WHERE b.created_at BETWEEN ? AND ?
+              AND (? = '' OR b.bill_no LIKE ?)
+              AND (? = '' OR b.cashier LIKE ?)
+            ORDER BY b.created_at DESC
+            """;
+        List<InvoiceRow> rows = new ArrayList<>();
+        try (Connection c=Database.get(); PreparedStatement ps=c.prepareStatement(sql)) {
+            ps.setLong(1,start); ps.setLong(2,end);
+            ps.setString(3,billNo); ps.setString(4,"%"+billNo+"%");
+            ps.setString(5,cashier); ps.setString(6,"%"+cashier+"%");
+            try(ResultSet rs=ps.executeQuery()) {
+                while(rs.next()) {
+                    BigDecimal total=decimal(rs.getString(8));
+                    BigDecimal paid=decimal(rs.getString(9));
+                    BigDecimal balance=total.subtract(paid).max(BigDecimal.ZERO);
+                    String status=balance.compareTo(BigDecimal.ZERO)==0 ? "PAID" :
+                            paid.compareTo(BigDecimal.ZERO)>0 ? "PARTIAL" : "UNPAID";
+                    if(!paymentStatus.equals("ALL") && !paymentStatus.equals(status)) continue;
+                    rows.add(new InvoiceRow(rs.getString(1),rs.getString(2),rs.getLong(3),rs.getString(4),
+                        decimal(rs.getString(5)),decimal(rs.getString(6)),decimal(rs.getString(7)),
+                        total,paid,balance,rs.getString(10),status));
+                }
+            }
+        } catch(SQLException e) { throw new RuntimeException("Invoice report query failed",e); }
+        return rows;
+    }
+
+    public Summary summarize(List<InvoiceRow> rows) {
+        BigDecimal sales=BigDecimal.ZERO, paid=BigDecimal.ZERO, balance=BigDecimal.ZERO;
+        for(InvoiceRow r:rows){sales=sales.add(r.grandTotal());paid=paid.add(r.paid());balance=balance.add(r.balance());}
+        return new Summary(rows.size(),sales,paid,balance);
+    }
+}
