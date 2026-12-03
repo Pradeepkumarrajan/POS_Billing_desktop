@@ -14,8 +14,28 @@ public class BillDao {
 
     public record SavedBill(String id, String billNo, long createdAt) {}
 
-    /** Saves bill + items + payment + stock movement + stock update in ONE transaction (power-cut safe). */
+    /** Normal (fully paid) bill. Same behaviour as before. */
     public SavedBill save(List<BillItem> items, Totals t, String paymentMode, String cashier, boolean taxInclusive) {
+        return save(items, t, paymentMode, cashier, taxInclusive, null, t.grandTotal());
+    }
+
+    /**
+     * Saves bill + items + payment + stock movement + stock update in ONE transaction (power-cut safe).
+     * For a credit sale pass the customer id and the amount paid now (0 or partial); the rest stays as the customer's due.
+     */
+    public SavedBill save(List<BillItem> items, Totals t, String paymentMode, String cashier, boolean taxInclusive,
+                          String customerId, BigDecimal amountPaid) {
+
+        BigDecimal paidNow = amountPaid == null ? t.grandTotal() : amountPaid;
+        if (paidNow.signum() < 0 || paidNow.compareTo(t.grandTotal()) > 0) {
+            throw new IllegalArgumentException("Paid amount must be between 0 and the bill total.");
+        }
+        boolean hasCustomer = customerId != null && !customerId.isBlank();
+        if (paidNow.compareTo(t.grandTotal()) < 0 && !hasCustomer) {
+            throw new IllegalArgumentException("Select a customer for a credit sale.");
+        }
+        if (hasCustomer) AccountDao.ensureSchema();
+
         String billId = UUID.randomUUID().toString();
         long now = System.currentTimeMillis();
         try (Connection c = Database.get()) {
@@ -77,12 +97,22 @@ public class BillDao {
                     }
                 }
 
-                try (PreparedStatement ps = c.prepareStatement("INSERT INTO payment(id,bill_id,mode,amount) VALUES(?,?,?,?)")) {
-                    ps.setString(1, UUID.randomUUID().toString());
-                    ps.setString(2, billId);
-                    ps.setString(3, paymentMode);
-                    ps.setString(4, t.grandTotal().toPlainString());
-                    ps.executeUpdate();
+                if (paidNow.signum() > 0) {
+                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO payment(id,bill_id,mode,amount) VALUES(?,?,?,?)")) {
+                        ps.setString(1, UUID.randomUUID().toString());
+                        ps.setString(2, billId);
+                        ps.setString(3, paymentMode);
+                        ps.setString(4, paidNow.toPlainString());
+                        ps.executeUpdate();
+                    }
+                }
+
+                if (hasCustomer) {
+                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO bill_customer(bill_id,customer_id) VALUES(?,?)")) {
+                        ps.setString(1, billId);
+                        ps.setString(2, customerId);
+                        ps.executeUpdate();
+                    }
                 }
 
                 c.commit();

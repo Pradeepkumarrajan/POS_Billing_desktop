@@ -720,6 +720,108 @@ public final class Database {
             """);
 
             // =====================================
+            // SALES RETURN MASTER
+            // =====================================
+
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS sales_return (
+                    id TEXT PRIMARY KEY,
+                    return_no TEXT NOT NULL UNIQUE,
+                    original_bill_id TEXT NOT NULL REFERENCES bill(id),
+                    original_bill_no TEXT NOT NULL,
+                    customer_name TEXT,
+                    customer_phone TEXT,
+                    reason TEXT NOT NULL DEFAULT '',
+                    refund_method TEXT NOT NULL,
+                    refund_amount TEXT NOT NULL DEFAULT '0',
+                    status TEXT NOT NULL DEFAULT 'COMPLETED',
+                    notes TEXT,
+                    created_by TEXT,
+                    created_at INTEGER NOT NULL
+                )
+            """);
+
+            // =====================================
+            // SALES RETURN ITEMS
+            // =====================================
+
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS sales_return_item (
+                    id TEXT PRIMARY KEY,
+                    return_id TEXT NOT NULL
+                        REFERENCES sales_return(id) ON DELETE CASCADE,
+                    original_bill_item_id TEXT NOT NULL
+                        REFERENCES bill_item(id),
+                    product_id TEXT NOT NULL REFERENCES product(id),
+                    product_name TEXT NOT NULL,
+                    sold_qty TEXT NOT NULL DEFAULT '0',
+                    return_qty TEXT NOT NULL DEFAULT '0',
+                    rate TEXT NOT NULL DEFAULT '0',
+                    discount TEXT NOT NULL DEFAULT '0',
+                    tax_percent TEXT NOT NULL DEFAULT '0',
+                    refund_amount TEXT NOT NULL DEFAULT '0',
+                    item_condition TEXT NOT NULL
+                        CHECK (item_condition IN ('GOOD', 'DAMAGED')),
+                    stock_action TEXT NOT NULL
+                        CHECK (stock_action IN ('RESTOCK', 'DAMAGED')),
+                    created_at INTEGER NOT NULL
+                )
+            """);
+
+            // =====================================
+            // DAMAGED STOCK REGISTER
+            // =====================================
+
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS damaged_stock (
+                    id TEXT PRIMARY KEY,
+                    return_id TEXT NOT NULL REFERENCES sales_return(id),
+                    return_item_id TEXT NOT NULL UNIQUE
+                        REFERENCES sales_return_item(id),
+                    product_id TEXT NOT NULL REFERENCES product(id),
+                    product_name TEXT NOT NULL,
+                    quantity TEXT NOT NULL DEFAULT '0',
+                    reason TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'DAMAGED',
+                    created_at INTEGER NOT NULL
+                )
+            """);
+
+            // =====================================
+            // SALES RETURN INDEXES
+            // =====================================
+
+            s.execute("""
+                CREATE INDEX IF NOT EXISTS idx_sales_return_bill
+                ON sales_return(original_bill_id)
+            """);
+
+            s.execute("""
+                CREATE INDEX IF NOT EXISTS idx_sales_return_created_at
+                ON sales_return(created_at)
+            """);
+
+            s.execute("""
+                CREATE INDEX IF NOT EXISTS idx_sales_return_item_return
+                ON sales_return_item(return_id)
+            """);
+
+            s.execute("""
+                CREATE INDEX IF NOT EXISTS idx_sales_return_item_bill_item
+                ON sales_return_item(original_bill_item_id)
+            """);
+
+            s.execute("""
+                CREATE INDEX IF NOT EXISTS idx_damaged_stock_product
+                ON damaged_stock(product_id)
+            """);
+
+            s.execute("""
+                CREATE INDEX IF NOT EXISTS idx_damaged_stock_created_at
+                ON damaged_stock(created_at)
+            """);
+
+            // =====================================
             // SEED DATA
             // =====================================
 

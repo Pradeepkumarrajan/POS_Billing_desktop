@@ -6,6 +6,7 @@ D:\POS Software\store-pos\src\main\java\com\pos\model\LedgerGroup.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\ModernUI.java
 D:\POS Software\store-pos\src\main\java\com\pos\dao\LedgerDao.java
 D:\POS Software\store-pos\src\main\java\com\pos\dao\ShopProfileDao.java
+D:\POS Software\store-pos\src\main\java\com\pos\dao\DashboardStatsDao.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\UserManagementFrame.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\UITheme.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\DeliveryChallanFrame.java
@@ -20,6 +21,7 @@ D:\POS Software\store-pos\src\main\java\com\pos\model\Product.java
 D:\POS Software\store-pos\src\main\java\com\pos\dao\BillDao.java
 D:\POS Software\store-pos\src\main\java\com\pos\security\UserSession.java
 D:\POS Software\store-pos\src\main\java\com\pos\db\Database.java
+D:\POS Software\store-pos\src\main\java\com\pos\dao\AccountDao.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\DeliveryChallanRegisterFrame.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\LoginFrame.java
 D:\POS Software\store-pos\src\main\java\com\pos\service\ReceiptFormatter.java
@@ -27,6 +29,7 @@ D:\POS Software\store-pos\src\main\java\com\pos\ui\ReportsDashboardFrame.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\InvoiceReportFrame.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\ProductFrame.java
 D:\POS Software\store-pos\src\main\java\com\pos\dao\ProductDao.java
+D:\POS Software\store-pos\src\main\java\com\pos\dao\ReturnDao.java
 D:\POS Software\store-pos\src\main\java\com\pos\dao\UserDao.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\MasterManagementFrame.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\DashboardFrame.java

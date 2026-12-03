@@ -14,14 +14,28 @@ import com.pos.service.ReceiptFormatter;
 import com.pos.security.UserSession;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import com.pos.dao.LedgerDao;
+import com.pos.model.Ledger;
+
+import java.util.UUID;
 
 /**
  * Main billing screen.
@@ -31,153 +45,530 @@ import java.util.Optional;
 public class BillingFrame extends JFrame {
     private static final boolean TAX_INCLUSIVE = false;   // later: make this a Settings option
 
+    // ---------- theme (same as dashboard) ----------
+    private static final Color NAVY  = new Color(15, 29, 49);
+    private static final Color NAVY2 = new Color(24, 43, 68);
+    private static final Color TEAL  = new Color(0, 150, 143);
+    private static final Color BG    = new Color(244, 247, 251);
+    private static final Color TEXT  = new Color(34, 48, 68);
+    private static final Color MUTED = new Color(113, 129, 149);
+    private static final Color LINE  = new Color(229, 235, 242);
+
     private final ProductDao productDao = new ProductDao();
     private final BillDao billDao = new BillDao();
     private final HeldBillDao heldDao = new HeldBillDao();
-    private final JButton resumeBtn = new JButton();
+    private final LedgerDao ledgerDao = new LedgerDao();
+
+    private final AppButton resumeBtn = new AppButton("Resume  (F7)", Kind.SOFT);
     private final ItemTableModel model = new ItemTableModel();
-    private final JTable table = new JTable(model);
-    private final JTextField scanField = new JTextField();
-    private final JLabel subLbl = value("0.00"), taxLbl = value("0.00"), discLbl = value("0.00");
-    private final JLabel totalLbl = new JLabel("0.00", SwingConstants.RIGHT);
-    private final JLabel statusLbl = new JLabel(" ");
+    private final JTable table = new JTable(model) {
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (getRowCount() == 0) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setColor(new Color(160, 172, 188));
+                g2.setFont(ui(Font.BOLD, 17));
+                String a = "No items in this bill";
+                g2.drawString(a, (getWidth() - g2.getFontMetrics().stringWidth(a)) / 2, getHeight() / 2 - 4);
+                g2.setFont(ui(Font.PLAIN, 13));
+                String b = "Scan a barcode or type an item name to start billing";
+                g2.drawString(b, (getWidth() - g2.getFontMetrics().stringWidth(b)) / 2, getHeight() / 2 + 20);
+                g2.dispose();
+            }
+        }
+    };
+    private final SearchField scanField = new SearchField("Barcode or name, press Enter   |   3*1001 = qty 3");
+    private final JLabel subLbl = value("0.00", TEXT);
+    private final JLabel taxLbl = value("0.00", TEXT);
+    private final JLabel discLbl = value("0.00", new Color(205, 130, 20));
+    private final JLabel totalLbl = new JLabel("₹ 0.00", SwingConstants.LEFT);
+    private final JLabel countLbl = new JLabel("0 items");
+    private final JLabel statusLbl = new JLabel("Ready");
+    private final JLabel clockLbl = new JLabel();
     private BigDecimal billDiscount = BigDecimal.ZERO;
 
     public BillingFrame() {
-        super("Store POS - Billing");
+        super("SmartPOS | Billing");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(1150, 720);
+        setSize(1240, 780);
+        setMinimumSize(new Dimension(1100, 700));
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
-        ((JComponent) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 12, 8, 12));
+        getContentPane().setBackground(BG);
+        setLayout(new BorderLayout());
 
-        setJMenuBar(buildMenu());
-        add(buildTop(), BorderLayout.NORTH);
-        add(buildTable(), BorderLayout.CENTER);
-        add(buildRight(), BorderLayout.EAST);
+        add(buildHeader(), BorderLayout.NORTH);
+
+        JPanel body = new JPanel(new BorderLayout(18, 0));
+        body.setOpaque(false);
+        body.setBorder(new EmptyBorder(18, 24, 14, 24));
+        body.add(buildLeft(), BorderLayout.CENTER);
+        body.add(buildRight(), BorderLayout.EAST);
+        add(body, BorderLayout.CENTER);
+
         add(buildBottom(), BorderLayout.SOUTH);
+
         bindKeys();
+        startClock();
         refresh();
         updateResumeButton();
         SwingUtilities.invokeLater(scanField::requestFocusInWindow);
     }
 
-    // ---------- UI building ----------
-    private JMenuBar buildMenu() {
-        JMenuBar bar = new JMenuBar();
-        JMenu m = new JMenu("Manage");
-        if (UserSession.current() != null && UserSession.current().isAdmin()) {
-            JMenuItem products = new JMenuItem("Products");
-            products.addActionListener(e -> new ProductFrame().setVisible(true));
-            m.add(products);
-            bar.add(m);
+    // =====================================================================
+    //  SMALL HELPERS / COMPONENTS
+    // =====================================================================
+
+    private static Font ui(int style, int size) { return new Font("Segoe UI", style, size); }
+
+    private static JLabel lbl(String text, Font f, Color c) {
+        JLabel l = new JLabel(text);
+        l.setFont(f);
+        l.setForeground(c);
+        return l;
+    }
+
+    /** Left aligned panel that never stretches vertically in a BoxLayout. */
+    private static class Block extends JPanel {
+        Block(LayoutManager lm) {
+            super(lm);
+            setOpaque(false);
+            setAlignmentX(LEFT_ALIGNMENT);
         }
+        @Override public Dimension getMaximumSize() {
+            if (isMaximumSizeSet()) return super.getMaximumSize();
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+    }
+
+    private static class RoundedPanel extends Block {
+        private final int radius;
+        private final Color fill;
+        RoundedPanel(int radius, Color fill, LayoutManager lm) {
+            super(lm);
+            this.radius = radius;
+            this.fill = fill;
+        }
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth() - 3, h = getHeight() - 4;
+            g2.setColor(new Color(15, 29, 49, 10));
+            g2.fillRoundRect(1, 3, w, h, radius, radius);
+            g2.setColor(fill);
+            g2.fillRoundRect(0, 0, w, h, radius, radius);
+            g2.setColor(new Color(224, 231, 239));
+            g2.drawRoundRect(0, 0, w, h, radius, radius);
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    private static class GradientCard extends Block {
+        GradientCard(LayoutManager lm) { super(lm); }
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            g2.setPaint(new GradientPaint(0, 0, new Color(14, 38, 64), w, h, new Color(0, 138, 138)));
+            g2.fillRoundRect(0, 0, w, h, 18, 18);
+            g2.setClip(new java.awt.geom.RoundRectangle2D.Float(0, 0, w, h, 18, 18));
+            g2.setColor(new Color(255, 255, 255, 18));
+            g2.fillOval(w - 120, -60, 190, 190);
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    private static class SearchField extends JTextField {
+        private final String hint;
+        private boolean focused;
+        SearchField(String hint) {
+            this.hint = hint;
+            setOpaque(false);
+            setBorder(new EmptyBorder(12, 18, 12, 18));
+            setFont(ui(Font.PLAIN, 22));
+            setForeground(TEXT);
+            setCaretColor(TEAL);
+            addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent e) { focused = true; repaint(); }
+                @Override public void focusLost(FocusEvent e) { focused = false; repaint(); }
+            });
+        }
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setColor(new Color(247, 249, 252));
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+            g2.setStroke(new BasicStroke(focused ? 2f : 1f));
+            g2.setColor(focused ? TEAL : LINE);
+            g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 14, 14);
+            g2.dispose();
+            super.paintComponent(g);
+            if (getText().isEmpty()) {
+                Graphics2D h = (Graphics2D) g.create();
+                h.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                h.setColor(new Color(160, 172, 188));
+                h.setFont(ui(Font.PLAIN, 15));
+                FontMetrics fm = h.getFontMetrics();
+                h.drawString(hint, getInsets().left, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
+                h.dispose();
+            }
+        }
+    }
+
+    private enum Kind { PRIMARY, WARN, DANGER, SOFT }
+
+    private static class AppButton extends JButton {
+        private final Kind kind;
+        private boolean hover;
+
+        AppButton(String text, Kind kind) {
+            super(text);
+            this.kind = kind;
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setFocusable(false);               // keeps focus in the scan field
+            setOpaque(false);
+            setFont(ui(Font.BOLD, 13));
+            setBorder(new EmptyBorder(12, 14, 12, 14));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            updateFg();
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) { hover = true; updateFg(); repaint(); }
+                @Override public void mouseExited(MouseEvent e) { hover = false; updateFg(); repaint(); }
+            });
+        }
+
+        AppButton tall() {
+            setFont(ui(Font.BOLD, 17));
+            setBorder(new EmptyBorder(17, 14, 17, 14));
+            return this;
+        }
+
+        private void updateFg() {
+            switch (kind) {
+                case PRIMARY, WARN -> setForeground(Color.WHITE);
+                case DANGER -> setForeground(hover ? Color.WHITE : new Color(192, 57, 43));
+                default -> setForeground(TEXT);
+            }
+        }
+
+        @Override public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Color fill, border = null;
+            switch (kind) {
+                case PRIMARY -> fill = hover ? new Color(0, 128, 122) : TEAL;
+                case WARN -> fill = hover ? new Color(208, 110, 22) : new Color(230, 126, 34);
+                case DANGER -> {
+                    fill = hover ? new Color(192, 57, 43) : new Color(253, 236, 234);
+                    border = new Color(192, 57, 43, 90);
+                }
+                default -> {
+                    fill = hover ? new Color(225, 243, 241) : new Color(240, 244, 249);
+                    border = LINE;
+                }
+            }
+            g2.setColor(fill);
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+            if (border != null) {
+                g2.setColor(border);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+            }
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    // =====================================================================
+    //  UI BUILDING
+    // =====================================================================
+
+    private JPanel buildHeader() {
+        JPanel bar = new JPanel(new BorderLayout(16, 0));
+        bar.setBackground(NAVY);
+        bar.setBorder(new EmptyBorder(12, 24, 12, 24));
+
+        // brand
+        JLabel mark = new JLabel("S", SwingConstants.CENTER) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(TEAL);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        mark.setForeground(Color.WHITE);
+        mark.setFont(ui(Font.BOLD, 19));
+        mark.setPreferredSize(new Dimension(38, 38));
+
+        JPanel markWrap = new JPanel(new GridBagLayout());
+        markWrap.setOpaque(false);
+        markWrap.add(mark);
+
+        JPanel titles = new JPanel();
+        titles.setOpaque(false);
+        titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
+        titles.add(lbl("SmartPOS", ui(Font.BOLD, 18), Color.WHITE));
+        titles.add(lbl("SALES BILLING", ui(Font.BOLD, 10), new Color(119, 151, 177)));
+
+        JPanel brand = new JPanel(new BorderLayout(12, 0));
+        brand.setOpaque(false);
+        brand.add(markWrap, BorderLayout.WEST);
+        brand.add(titles, BorderLayout.CENTER);
+
+        // right side: products (admin) + cashier + clock
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 18, 0));
+        right.setOpaque(false);
+
+        UserSession u = UserSession.current();
+        if (u != null && u.isAdmin()) {
+            AppButton products = new AppButton("Products", Kind.SOFT);
+            products.setBorder(new EmptyBorder(8, 16, 8, 16));
+            products.addActionListener(e -> new ProductFrame().setVisible(true));
+            right.add(products);
+        }
+
+        String who = u == null ? "Cashier" : u.fullName();
+        JLabel cashier = lbl(who, ui(Font.BOLD, 13), Color.WHITE);
+        JLabel role = lbl(u == null ? "" : u.role().toUpperCase(), ui(Font.BOLD, 10), new Color(135, 160, 184));
+        JPanel cashierBox = new JPanel();
+        cashierBox.setOpaque(false);
+        cashierBox.setLayout(new BoxLayout(cashierBox, BoxLayout.Y_AXIS));
+        cashierBox.add(cashier);
+        cashierBox.add(role);
+        right.add(cashierBox);
+
+        clockLbl.setFont(ui(Font.BOLD, 13));
+        clockLbl.setForeground(new Color(190, 210, 228));
+        right.add(clockLbl);
+
+        bar.add(brand, BorderLayout.WEST);
+        bar.add(right, BorderLayout.EAST);
         return bar;
     }
 
-    private JPanel buildTop() {
-        JPanel p = new JPanel(new BorderLayout(8, 0));
-        JLabel l = new JLabel("Scan barcode / type item name  (F2)");
-        l.setFont(l.getFont().deriveFont(Font.BOLD));
-        scanField.setFont(scanField.getFont().deriveFont(22f));
-        scanField.putClientProperty("JTextField.placeholderText", "Barcode or name, press Enter  |  3*1001 = qty 3");
-        scanField.addActionListener(e -> onScan());
-        p.add(l, BorderLayout.NORTH);
-        p.add(scanField, BorderLayout.CENTER);
-        return p;
+    private void startClock() {
+        DateTimeFormatter f = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy  |  hh:mm:ss a");
+        clockLbl.setText(LocalDateTime.now().format(f));
+        Timer t = new Timer(1000, e -> clockLbl.setText(LocalDateTime.now().format(f)));
+        t.start();
+        addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) { t.stop(); }
+        });
     }
 
-    private JScrollPane buildTable() {
-        table.setRowHeight(34);
-        table.setFont(table.getFont().deriveFont(16f));
-        table.getTableHeader().setFont(table.getFont().deriveFont(Font.BOLD));
+    private JPanel buildLeft() {
+        JPanel left = new JPanel(new BorderLayout(0, 16));
+        left.setOpaque(false);
+        left.add(buildScanCard(), BorderLayout.NORTH);
+        left.add(buildTableCard(), BorderLayout.CENTER);
+        return left;
+    }
+
+    private JPanel buildScanCard() {
+        RoundedPanel card = new RoundedPanel(16, Color.WHITE, new BorderLayout(0, 10));
+        card.setBorder(new EmptyBorder(14, 16, 18, 16));
+
+        JPanel head = new JPanel(new BorderLayout());
+        head.setOpaque(false);
+        head.add(lbl("SCAN BARCODE / ITEM NAME  (F2)", ui(Font.BOLD, 10), MUTED), BorderLayout.WEST);
+        head.add(lbl("Tip: 3*1001 adds qty 3 of barcode 1001", ui(Font.PLAIN, 11), new Color(148, 160, 176)),
+                BorderLayout.EAST);
+
+        scanField.addActionListener(e -> onScan());
+        card.add(head, BorderLayout.NORTH);
+        card.add(scanField, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JPanel buildTableCard() {
+        RoundedPanel card = new RoundedPanel(16, Color.WHITE, new BorderLayout(0, 8));
+        card.setBorder(new EmptyBorder(14, 14, 18, 14));
+
+        JPanel head = new JPanel(new BorderLayout());
+        head.setOpaque(false);
+        head.setBorder(new EmptyBorder(0, 4, 0, 4));
+        head.add(lbl("CURRENT BILL", ui(Font.BOLD, 10), MUTED), BorderLayout.WEST);
+        countLbl.setFont(ui(Font.BOLD, 11));
+        countLbl.setForeground(TEAL);
+        head.add(countLbl, BorderLayout.EAST);
+
+        styleTable();
+        JScrollPane sp = new JScrollPane(table);
+        sp.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, LINE));
+        sp.getViewport().setBackground(Color.WHITE);
+        sp.getVerticalScrollBar().setUnitIncrement(18);
+        sp.getVerticalScrollBar().setPreferredSize(new Dimension(9, 0));
+
+        card.add(head, BorderLayout.NORTH);
+        card.add(sp, BorderLayout.CENTER);
+        return card;
+    }
+
+    private void styleTable() {
+        table.setRowHeight(44);
+        table.setFont(ui(Font.PLAIN, 15));
+        table.setForeground(TEXT);
+        table.setBackground(Color.WHITE);
+        table.setShowGrid(false);
+        table.setIntercellSpacing(new Dimension(0, 0));
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
-        DefaultTableCellRenderer right = new DefaultTableCellRenderer();
-        right.setHorizontalAlignment(SwingConstants.RIGHT);
-        for (int c = 2; c < 6; c++) table.getColumnModel().getColumn(c).setCellRenderer(right);
-        table.getColumnModel().getColumn(0).setMaxWidth(50);
-        table.getColumnModel().getColumn(1).setPreferredWidth(360);
-        return new JScrollPane(table);
+        table.setFocusable(false);
+        table.setDefaultRenderer(Object.class, new BillCellRenderer());
+
+        JTableHeader h = table.getTableHeader();
+        h.setReorderingAllowed(false);
+        h.setResizingAllowed(false);
+        h.setPreferredSize(new Dimension(0, 36));
+        h.setDefaultRenderer(new HeaderRenderer());
+
+        table.getColumnModel().getColumn(0).setMinWidth(54);
+        table.getColumnModel().getColumn(0).setMaxWidth(54);
+        table.getColumnModel().getColumn(1).setPreferredWidth(380);
+        table.getColumnModel().getColumn(2).setPreferredWidth(90);
+        table.getColumnModel().getColumn(3).setPreferredWidth(110);
+        table.getColumnModel().getColumn(4).setPreferredWidth(80);
+        table.getColumnModel().getColumn(5).setPreferredWidth(130);
+    }
+
+    private static int alignFor(int col) {
+        return col == 0 ? SwingConstants.CENTER : col == 1 ? SwingConstants.LEFT : SwingConstants.RIGHT;
+    }
+
+    private static class BillCellRenderer extends DefaultTableCellRenderer {
+        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel,
+                                                                 boolean focus, int row, int col) {
+            super.getTableCellRendererComponent(t, v, false, false, row, col);
+            setHorizontalAlignment(alignFor(col));
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, LINE),
+                    new EmptyBorder(0, 12, 0, 12)));
+            setBackground(sel ? new Color(225, 243, 241) : Color.WHITE);
+            setForeground(col == 0 ? MUTED : TEXT);
+            setFont(col == 5 || col == 1 ? ui(Font.BOLD, 15) : ui(Font.PLAIN, 15));
+            return this;
+        }
+    }
+
+    private static class HeaderRenderer extends DefaultTableCellRenderer {
+        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel,
+                                                                 boolean focus, int row, int col) {
+            super.getTableCellRendererComponent(t, v == null ? "" : v.toString().toUpperCase(), false, false, row, col);
+            setHorizontalAlignment(alignFor(col));
+            setBackground(new Color(247, 249, 252));
+            setForeground(MUTED);
+            setFont(ui(Font.BOLD, 10));
+            setBorder(new EmptyBorder(0, 12, 0, 12));
+            return this;
+        }
     }
 
     private JPanel buildRight() {
-        JPanel p = new JPanel();
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setPreferredSize(new Dimension(330, 0));
-        p.setBorder(BorderFactory.createTitledBorder("Bill Summary"));
+        JPanel col = new JPanel();
+        col.setOpaque(false);
+        col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
+        col.setPreferredSize(new Dimension(350, 0));
 
-        p.add(row("Subtotal", subLbl));
-        p.add(row("Tax", taxLbl));
-        p.add(row("Discount", discLbl));
-        p.add(Box.createVerticalStrut(12));
+        // ---- summary card ----
+        RoundedPanel summary = new RoundedPanel(16, Color.WHITE, new BorderLayout());
+        summary.setLayout(new BoxLayout(summary, BoxLayout.Y_AXIS));
+        summary.setBorder(new EmptyBorder(16, 18, 18, 18));
 
-        JLabel tl = new JLabel("TOTAL (Rs.)");
-        tl.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.add(tl);
-        totalLbl.setFont(totalLbl.getFont().deriveFont(Font.BOLD, 44f));
-        totalLbl.setForeground(new Color(0x1B8A8F));
-        totalLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-        totalLbl.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
-        p.add(totalLbl);
-        p.add(Box.createVerticalStrut(18));
+        JLabel st = lbl("BILL SUMMARY", ui(Font.BOLD, 10), MUTED);
+        st.setAlignmentX(Component.LEFT_ALIGNMENT);
+        summary.add(st);
+        summary.add(Box.createVerticalStrut(10));
+        summary.add(row("Subtotal", subLbl));
+        summary.add(row("Tax", taxLbl));
+        summary.add(row("Discount", discLbl));
 
-        p.add(button("Pay & Print  (F12)", new Color(0x1B8A8F), e -> pay()));
-        p.add(Box.createVerticalStrut(8));
-        p.add(button("Hold Bill  (F6)", new Color(0xE67E22), e -> holdBill()));
-        p.add(Box.createVerticalStrut(8));
-        styleButton(resumeBtn, null, e -> resumeBill());
-        p.add(resumeBtn);
-        p.add(Box.createVerticalStrut(8));
-        p.add(button("Change Qty  (F4)", null, e -> changeQty()));
-        p.add(Box.createVerticalStrut(8));
-        p.add(button("Bill Discount  (F8)", null, e -> billDiscount()));
-        p.add(Box.createVerticalStrut(8));
-        p.add(button("Remove Item  (Del)", null, e -> removeSelected()));
-        p.add(Box.createVerticalStrut(8));
-        p.add(button("New Bill  (F5)", new Color(0xC0392B), e -> newBillConfirm()));
-        p.add(Box.createVerticalGlue());
-        return p;
+        // ---- total card ----
+        GradientCard total = new GradientCard(new BorderLayout(0, 4));
+        total.setBorder(new EmptyBorder(16, 20, 18, 20));
+        total.add(lbl("TOTAL PAYABLE", ui(Font.BOLD, 10), new Color(190, 220, 230)), BorderLayout.NORTH);
+        totalLbl.setFont(ui(Font.BOLD, 38));
+        totalLbl.setForeground(Color.WHITE);
+        total.add(totalLbl, BorderLayout.CENTER);
+
+        // ---- buttons ----
+        AppButton pay = new AppButton("Pay & Print  (F12)", Kind.PRIMARY).tall();
+        pay.addActionListener(e -> pay());
+
+        AppButton hold = new AppButton("Hold  (F6)", Kind.WARN);
+        hold.addActionListener(e -> holdBill());
+        resumeBtn.addActionListener(e -> resumeBill());
+        Block holdRow = new Block(new GridLayout(1, 2, 10, 0));
+        holdRow.add(hold);
+        holdRow.add(resumeBtn);
+
+        AppButton qty = new AppButton("Qty  (F4)", Kind.SOFT);
+        qty.addActionListener(e -> changeQty());
+        AppButton disc = new AppButton("Discount  (F8)", Kind.SOFT);
+        disc.addActionListener(e -> billDiscount());
+        AppButton remove = new AppButton("Remove  (Del)", Kind.SOFT);
+        remove.addActionListener(e -> removeSelected());
+        AppButton newBill = new AppButton("New Bill  (F5)", Kind.DANGER);
+        newBill.addActionListener(e -> newBillConfirm());
+        Block grid = new Block(new GridLayout(2, 2, 10, 10));
+        grid.add(qty);
+        grid.add(disc);
+        grid.add(remove);
+        grid.add(newBill);
+
+        col.add(summary);
+        col.add(Box.createVerticalStrut(14));
+        col.add(total);
+        col.add(Box.createVerticalStrut(16));
+        col.add(pay);
+        col.add(Box.createVerticalStrut(10));
+        col.add(holdRow);
+        col.add(Box.createVerticalStrut(10));
+        col.add(grid);
+        col.add(Box.createVerticalGlue());
+        return col;
     }
 
     private JPanel buildBottom() {
         JPanel p = new JPanel(new BorderLayout());
-        statusLbl.setForeground(new Color(0x555555));
+        p.setBackground(Color.WHITE);
+        p.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, LINE),
+                new EmptyBorder(9, 24, 9, 24)));
+        statusLbl.setForeground(TEAL);
+        statusLbl.setFont(ui(Font.BOLD, 12));
         p.add(statusLbl, BorderLayout.WEST);
-        JLabel keys = new JLabel("F2 Search | F4 Qty | F5 New | F6 Hold | F7 Resume | F8 Discount | F12 Pay | Del Remove");
-        keys.setForeground(Color.GRAY);
-        p.add(keys, BorderLayout.EAST);
+        p.add(lbl("F2 Search   |   F4 Qty   |   F5 New   |   F6 Hold   |   F7 Resume   |   F8 Discount   |   F12 Pay   |   Del Remove",
+                ui(Font.PLAIN, 11), new Color(148, 160, 176)), BorderLayout.EAST);
         return p;
     }
 
-    private static JLabel value(String s) {
+    private static JLabel value(String s, Color c) {
         JLabel l = new JLabel(s, SwingConstants.RIGHT);
-        l.setFont(l.getFont().deriveFont(Font.BOLD, 17f));
+        l.setFont(ui(Font.BOLD, 15));
+        l.setForeground(c);
         return l;
     }
 
     private static JPanel row(String name, JLabel val) {
         JPanel r = new JPanel(new BorderLayout());
-        r.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        r.setOpaque(false);
+        r.setBorder(new EmptyBorder(6, 0, 6, 0));
+        r.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
         r.setAlignmentX(Component.LEFT_ALIGNMENT);
-        r.add(new JLabel(name), BorderLayout.WEST);
+        r.add(lbl(name, ui(Font.PLAIN, 14), MUTED), BorderLayout.WEST);
         r.add(val, BorderLayout.EAST);
         return r;
-    }
-
-    private static JButton button(String text, Color bg, java.awt.event.ActionListener al) {
-        JButton b = new JButton(text);
-        styleButton(b, bg, al);
-        return b;
-    }
-
-    private static void styleButton(JButton b, Color bg, java.awt.event.ActionListener al) {
-        b.setFont(b.getFont().deriveFont(Font.BOLD, 15f));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
-        b.setAlignmentX(Component.LEFT_ALIGNMENT);
-        b.setFocusable(false);               // keeps focus in the scan field
-        if (bg != null) { b.setBackground(bg); b.setForeground(Color.WHITE); }
-        b.addActionListener(al);
     }
 
     private void bindKeys() {
@@ -199,7 +590,9 @@ public class BillingFrame extends JFrame {
         });
     }
 
-    // ---------- Actions ----------
+    // =====================================================================
+    //  ACTIONS (logic unchanged)
+    // =====================================================================
     private void onScan() {
         String text = scanField.getText().trim();
         scanField.setText("");
@@ -326,7 +719,7 @@ public class BillingFrame extends JFrame {
 
         JList<HeldSummary> list = new JList<>(held.toArray(new HeldSummary[0]));
         list.setSelectedIndex(0);
-        list.setFont(list.getFont().deriveFont(16f));
+        list.setFont(ui(Font.PLAIN, 16));
         list.setVisibleRowCount(Math.min(8, held.size()));
         JScrollPane sp = new JScrollPane(list);
         sp.setPreferredSize(new Dimension(520, 220));
@@ -372,40 +765,408 @@ public class BillingFrame extends JFrame {
 
     private void updateResumeButton() {
         int n = heldDao.count();
-        resumeBtn.setText(n > 0 ? "Resume Bill  (F7)  [" + n + " held]" : "Resume Bill  (F7)");
+        resumeBtn.setText(n > 0 ? "Resume (F7) [" + n + "]" : "Resume  (F7)");
+        
+        
+    }
+    
+    private Ledger chooseCreditCustomer() throws Exception {
+
+    String[] actions = {
+            "Select Existing Customer",
+            "Create New Customer",
+            "Cancel"
+    };
+
+    int action = JOptionPane.showOptionDialog(
+            this,
+            "Choose customer option",
+            "Credit Account",
+            JOptionPane.DEFAULT_OPTION,
+            JOptionPane.QUESTION_MESSAGE,
+            null,
+            actions,
+            actions[0]
+    );
+
+    if (action == 0) {
+        String keyword = JOptionPane.showInputDialog(
+                this,
+                "Enter customer name or mobile (leave blank for all)",
+                "Select Customer",
+                JOptionPane.QUESTION_MESSAGE
+        );
+
+        if (keyword == null) return null;
+
+        List<Ledger> customers =
+                ledgerDao.searchByGroupCode("DEBTORS", keyword.trim());
+
+        if (customers.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "No customer found. Please create a new customer.",
+                    "Customer Not Found",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return null;
+        }
+
+        JList<Ledger> customerList =
+                new JList<>(customers.toArray(new Ledger[0]));
+
+        customerList.setSelectionMode(
+                ListSelectionModel.SINGLE_SELECTION
+        );
+
+        customerList.setSelectedIndex(0);
+        customerList.setFont(ui(Font.PLAIN, 15));
+
+        customerList.setCellRenderer((list, customer, index, selected, focus) -> {
+            String phone = customer.getPhone() == null
+                    ? ""
+                    : customer.getPhone();
+
+            JLabel label = new JLabel(
+                    customer.getName() + "    |    " + phone
+            );
+
+            label.setOpaque(true);
+            label.setBorder(new EmptyBorder(9, 10, 9, 10));
+            label.setBackground(selected
+                    ? new Color(225, 243, 241)
+                    : Color.WHITE);
+            label.setForeground(TEXT);
+
+            return label;
+        });
+
+        JScrollPane scroll = new JScrollPane(customerList);
+        scroll.setPreferredSize(new Dimension(430, 250));
+
+        int result = JOptionPane.showConfirmDialog(
+                this,
+                scroll,
+                "Select Customer",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+
+        if (result != JOptionPane.OK_OPTION) return null;
+
+        return customerList.getSelectedValue();
     }
 
-    private void pay() {
-        if (model.items.isEmpty()) { status("Bill is empty"); return; }
-        Totals t = calc();
-        String[] opts = {"Cash", "UPI", "Card", "Cancel"};
-        int ch = JOptionPane.showOptionDialog(this, "Total: Rs. " + t.grandTotal() + "\nSelect payment mode",
-                "Payment", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
-        if (ch < 0 || ch == 3) return;
-        String mode = opts[ch];
+    if (action == 1) {
+        return createCreditCustomer();
+    }
 
+    return null;
+}
+
+
+private Ledger createCreditCustomer() throws Exception {
+
+    JTextField nameField = new JTextField(20);
+    JTextField phoneField = new JTextField(20);
+    JTextArea addressField = new JTextArea(3, 20);
+
+    addressField.setLineWrap(true);
+    addressField.setWrapStyleWord(true);
+
+    JPanel panel = new JPanel(new GridLayout(0, 1, 5, 5));
+
+    panel.add(new JLabel("Customer Name *"));
+    panel.add(nameField);
+
+    panel.add(new JLabel("Mobile Number"));
+    panel.add(phoneField);
+
+    panel.add(new JLabel("Address"));
+    panel.add(new JScrollPane(addressField));
+
+    int result = JOptionPane.showConfirmDialog(
+            this,
+            panel,
+            "Create New Customer",
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE
+    );
+
+    if (result != JOptionPane.OK_OPTION) return null;
+
+    String name = nameField.getText().trim();
+    String phone = phoneField.getText().trim();
+    String address = addressField.getText().trim();
+
+    if (name.isBlank()) {
+        JOptionPane.showMessageDialog(
+                this,
+                "Customer name is required.",
+                "Validation",
+                JOptionPane.WARNING_MESSAGE
+        );
+        return null;
+    }
+
+    String groupId = ledgerDao.findGroupIdByCode("DEBTORS");
+
+    Ledger customer = new Ledger();
+
+    String ledgerCode = "CUS-" +
+            UUID.randomUUID().toString()
+                    .substring(0, 8)
+                    .toUpperCase();
+
+    customer.setLedgerCode(ledgerCode);
+    customer.setName(name);
+    customer.setGroupId(groupId);
+    customer.setPhone(phone);
+    customer.setEmail("");
+    customer.setAddress(address);
+    customer.setGstin("");
+    customer.setOpeningBalance(BigDecimal.ZERO);
+    customer.setBalanceType("DEBIT");
+    customer.setCreditLimit(BigDecimal.ZERO);
+    customer.setActive(true);
+
+    ledgerDao.insert(customer);
+
+    // insert() generates the ID in the database.
+    // Reload the customer to obtain that ID.
+    List<Ledger> created =
+            ledgerDao.searchByGroupCode("DEBTORS", ledgerCode);
+
+    for (Ledger saved : created) {
+        if (ledgerCode.equals(saved.getLedgerCode())) {
+            return saved;
+        }
+    }
+
+    throw new IllegalStateException(
+            "Customer was created, but could not be reloaded."
+    );
+}
+
+ private void pay() {
+
+    if (model.items.isEmpty()) {
+        status("Bill is empty");
+        return;
+    }
+
+    Totals t = calc();
+
+    String[] opts = {
+            "Cash",
+            "UPI",
+            "Card",
+            "Credit Account",
+            "Cancel"
+    };
+
+    int ch = JOptionPane.showOptionDialog(
+            this,
+            "Total: Rs. " + t.grandTotal() +
+                    "\nSelect payment mode",
+            "Payment",
+            JOptionPane.DEFAULT_OPTION,
+            JOptionPane.QUESTION_MESSAGE,
+            null,
+            opts,
+            opts[0]
+    );
+
+    if (ch < 0 || ch == 4) return;
+
+    String mode = opts[ch];
+    Ledger customer = null;
+    BigDecimal amountPaid = t.grandTotal();
+
+    try {
+
+        // -------------------------------------------------
+        // CASH PAYMENT
+        // -------------------------------------------------
         if (ch == 0) {
-            String s = JOptionPane.showInputDialog(this, "Cash received (Rs.)", t.grandTotal().toPlainString());
+
+            String s = JOptionPane.showInputDialog(
+                    this,
+                    "Cash received (Rs.)",
+                    t.grandTotal().toPlainString()
+            );
+
             if (s == null) return;
-            try {
-                BigDecimal received = new BigDecimal(s.trim());
-                if (received.compareTo(t.grandTotal()) < 0) { status("Cash received is less than total"); return; }
-                BigDecimal change = received.subtract(t.grandTotal());
-                if (change.signum() > 0)
-                    JOptionPane.showMessageDialog(this, "Return change: Rs. " + change.toPlainString(), "Change", JOptionPane.INFORMATION_MESSAGE);
-            } catch (NumberFormatException ex) { status("Invalid amount"); return; }
+
+            BigDecimal received = new BigDecimal(s.trim());
+
+            if (received.compareTo(t.grandTotal()) < 0) {
+                status("Cash received is less than total");
+                return;
+            }
+
+            BigDecimal change = received.subtract(t.grandTotal());
+
+            if (change.signum() > 0) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Return change: Rs. " + change.toPlainString(),
+                        "Change",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+            }
+
+            // Save only the actual bill amount, not excess cash.
+            amountPaid = t.grandTotal();
         }
 
-        try {
-            List<BillItem> snapshot = new ArrayList<>(model.items);
-            SavedBill saved = billDao.save(snapshot, t, mode, "admin", TAX_INCLUSIVE);
-            showReceipt(ReceiptFormatter.format(saved, snapshot, t, mode, TAX_INCLUSIVE));
-            newBill();
-            status("Saved " + saved.billNo());
-        } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, "Could not save bill:\n" + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        // -------------------------------------------------
+        // CREDIT ACCOUNT
+        // -------------------------------------------------
+        else if (ch == 3) {
+
+            customer = chooseCreditCustomer();
+
+            if (customer == null) return;
+
+            String s = JOptionPane.showInputDialog(
+                    this,
+                    "Customer: " + customer.getName() +
+                            "\nBill Total: Rs. " + t.grandTotal() +
+                            "\n\nAmount received now (Rs.)",
+                    "0"
+            );
+
+            if (s == null) return;
+
+            amountPaid = new BigDecimal(s.trim());
+
+            if (amountPaid.signum() < 0 ||
+                    amountPaid.compareTo(t.grandTotal()) > 0) {
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Amount must be between 0 and " +
+                                t.grandTotal().toPlainString(),
+                        "Invalid Amount",
+                        JOptionPane.WARNING_MESSAGE
+                );
+
+                return;
+            }
+
+            // Fully unpaid bill.
+            if (amountPaid.signum() == 0) {
+
+                mode = "CREDIT";
+
+            } else {
+
+                // Partial payment or fully paid through Credit Account flow.
+                String[] paymentModes = {"Cash", "UPI", "Card"};
+
+                int paymentChoice = JOptionPane.showOptionDialog(
+                        this,
+                        "Amount received: Rs. " +
+                                amountPaid.toPlainString() +
+                                "\nSelect received payment mode",
+                        "Received Payment",
+                        JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.QUESTION_MESSAGE,
+                        null,
+                        paymentModes,
+                        paymentModes[0]
+                );
+
+                if (paymentChoice < 0) return;
+
+                mode = paymentModes[paymentChoice];
+            }
         }
+
+        // -------------------------------------------------
+        // SAVE BILL
+        // -------------------------------------------------
+
+        List<BillItem> snapshot = new ArrayList<>(model.items);
+
+        UserSession user = UserSession.current();
+        String cashier = user == null ? "Cashier" : user.fullName();
+
+        SavedBill saved;
+
+        if (customer != null) {
+
+            saved = billDao.save(
+                    snapshot,
+                    t,
+                    mode,
+                    cashier,
+                    TAX_INCLUSIVE,
+                    customer.getId(),
+                    amountPaid
+            );
+
+        } else {
+
+            saved = billDao.save(
+                    snapshot,
+                    t,
+                    mode,
+                    cashier,
+                    TAX_INCLUSIVE
+            );
+        }
+
+        BigDecimal balanceDue =
+                t.grandTotal().subtract(amountPaid);
+
+        String receipt = ReceiptFormatter.format(
+                saved,
+                snapshot,
+                t,
+                mode,
+                TAX_INCLUSIVE,
+                customer,
+                amountPaid,
+                balanceDue
+        );
+
+        showReceipt(receipt);
+
+        newBill();
+
+        if (customer != null && balanceDue.signum() > 0) {
+            status(
+                    "Saved " + saved.billNo() +
+                            " | Customer due: Rs. " +
+                            balanceDue.toPlainString()
+            );
+        } else {
+            status("Saved " + saved.billNo());
+        }
+
+    } catch (NumberFormatException ex) {
+
+        JOptionPane.showMessageDialog(
+                this,
+                "Please enter a valid amount.",
+                "Invalid Amount",
+                JOptionPane.WARNING_MESSAGE
+        );
+
+    } catch (Exception ex) {
+
+        JOptionPane.showMessageDialog(
+                this,
+                "Could not save bill:\n" + ex.getMessage(),
+                "Error",
+                JOptionPane.ERROR_MESSAGE
+        );
     }
+
+    scanField.requestFocusInWindow();
+}
 
     private void showReceipt(String text) {
         JTextArea area = new JTextArea(text);
@@ -423,7 +1184,9 @@ public class BillingFrame extends JFrame {
         subLbl.setText(t.subtotal().toPlainString());
         taxLbl.setText(t.tax().toPlainString());
         discLbl.setText(t.discount().toPlainString());
-        totalLbl.setText(t.grandTotal().toPlainString());
+        totalLbl.setText("₹ " + t.grandTotal().toPlainString());
+        int n = model.items.size();
+        countLbl.setText(n + (n == 1 ? " item" : " items"));
     }
 
     private void status(String msg) { statusLbl.setText(msg); }

@@ -1,13 +1,5 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-package com.pos.model;
 
-/**
- *
- * @author user
- */
+package com.pos.model;
 
 import java.math.BigDecimal;
 
@@ -34,49 +26,107 @@ public class Ledger {
         this.active = true;
     }
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
+    public String getId() {
+        return id;
+    }
 
-    public String getLedgerCode() { return ledgerCode; }
-    public void setLedgerCode(String ledgerCode) { this.ledgerCode = ledgerCode; }
+    public void setId(String id) {
+        this.id = id;
+    }
 
-    public String getName() { return name; }
-    public void setName(String name) { this.name = name; }
+    public String getLedgerCode() {
+        return ledgerCode;
+    }
 
-    public String getGroupId() { return groupId; }
-    public void setGroupId(String groupId) { this.groupId = groupId; }
+    public void setLedgerCode(String ledgerCode) {
+        this.ledgerCode = ledgerCode;
+    }
 
-    public String getGroupName() { return groupName; }
-    public void setGroupName(String groupName) { this.groupName = groupName; }
+    public String getName() {
+        return name;
+    }
 
-    public String getPhone() { return phone; }
-    public void setPhone(String phone) { this.phone = phone; }
+    public void setName(String name) {
+        this.name = name;
+    }
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    public String getGroupId() {
+        return groupId;
+    }
 
-    public String getAddress() { return address; }
-    public void setAddress(String address) { this.address = address; }
+    public void setGroupId(String groupId) {
+        this.groupId = groupId;
+    }
 
-    public String getGstin() { return gstin; }
-    public void setGstin(String gstin) { this.gstin = gstin; }
+    public String getGroupName() {
+        return groupName;
+    }
 
-    public BigDecimal getOpeningBalance() { return openingBalance; }
+    public void setGroupName(String groupName) {
+        this.groupName = groupName;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public String getGstin() {
+        return gstin;
+    }
+
+    public void setGstin(String gstin) {
+        this.gstin = gstin;
+    }
+
+    public BigDecimal getOpeningBalance() {
+        return openingBalance;
+    }
+
     public void setOpeningBalance(BigDecimal openingBalance) {
         this.openingBalance = openingBalance;
     }
 
-    public String getBalanceType() { return balanceType; }
+    public String getBalanceType() {
+        return balanceType;
+    }
+
     public void setBalanceType(String balanceType) {
         this.balanceType = balanceType;
     }
 
-    public BigDecimal getCreditLimit() { return creditLimit; }
+    public BigDecimal getCreditLimit() {
+        return creditLimit;
+    }
+
     public void setCreditLimit(BigDecimal creditLimit) {
         this.creditLimit = creditLimit;
     }
 
-    public boolean isActive() { return active; }
-    public void setActive(boolean active) { this.active = active; }
-}
+    public boolean isActive() {
+        return active;
+    }
 
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+}

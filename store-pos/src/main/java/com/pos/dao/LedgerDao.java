@@ -60,6 +60,30 @@ public class LedgerDao {
         return list;
     }
     
+    // Find ledger group ID using group code
+public String findGroupIdByCode(String groupCode) throws SQLException {
+    String sql = """
+        SELECT id
+        FROM ledger_group
+        WHERE code = ?
+          AND active = 1
+    """;
+
+    try (Connection c = Database.get();
+         PreparedStatement ps = c.prepareStatement(sql)) {
+
+        ps.setString(1, groupCode);
+
+        try (ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getString("id");
+            }
+        }
+    }
+
+    throw new SQLException("Ledger group not found: " + groupCode);
+}
+    
     
 public List<Ledger> searchByGroupCode(
         String groupCode,
