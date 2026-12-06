@@ -12,6 +12,7 @@ import com.pos.service.BillCalculator;
 import com.pos.service.BillCalculator.Totals;
 import com.pos.service.ReceiptFormatter;
 import com.pos.security.UserSession;
+import com.pos.security.Permission;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -331,7 +332,7 @@ public class BillingFrame extends JFrame {
         right.setOpaque(false);
 
         UserSession u = UserSession.current();
-        if (u != null && u.isAdmin()) {
+       if (u != null && u.can(Permission.PRODUCTS)) {
             AppButton products = new AppButton("Products", Kind.SOFT);
             products.setBorder(new EmptyBorder(8, 16, 8, 16));
             products.addActionListener(e -> new ProductFrame().setVisible(true));
@@ -666,6 +667,12 @@ public class BillingFrame extends JFrame {
     }
 
     private void billDiscount() {
+        
+                UserSession me = UserSession.current();
+        if (me == null || !me.can(Permission.BILL_DISCOUNT)) {
+            status("You do not have permission to give discount");
+            return;
+        }
         if (model.items.isEmpty()) { status("Add items first"); return; }
         String s = JOptionPane.showInputDialog(this, "Bill discount amount (Rs.)", billDiscount.toPlainString());
         if (s == null) return;
@@ -1132,7 +1139,10 @@ private Ledger createCreditCustomer() throws Exception {
                 balanceDue
         );
 
-        showReceipt(receipt);
+                    int pr = JOptionPane.showConfirmDialog(this,
+                    "Bill " + saved.billNo() + " saved.\nPrint the invoice?",
+                    "Print invoice", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (pr == JOptionPane.YES_OPTION) InvoicePrinter.print(this, saved.id());
 
         newBill();
 

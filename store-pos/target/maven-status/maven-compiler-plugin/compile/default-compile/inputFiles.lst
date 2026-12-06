@@ -17,6 +17,7 @@ D:\POS Software\store-pos\src\main\java\com\pos\model\BillItem.java
 D:\POS Software\store-pos\src\main\java\com\pos\ui\BillingFrame.java
 D:\POS Software\store-pos\src\main\java\com\pos\dao\InvoiceReportDao.java
 D:\POS Software\store-pos\src\main\java\com\pos\model\ShopProfile.java
+D:\POS Software\store-pos\src\main\java\com\pos\ui\AccountsSection.java
 D:\POS Software\store-pos\src\main\java\com\pos\model\Product.java
 D:\POS Software\store-pos\src\main\java\com\pos\dao\BillDao.java
 D:\POS Software\store-pos\src\main\java\com\pos\security\UserSession.java

@@ -108,7 +108,7 @@ public class BillDao {
                 }
 
                 if (hasCustomer) {
-                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO bill_customer(bill_id,customer_id) VALUES(?,?)")) {
+                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO acct_bill_customer(bill_id,customer_id) VALUES(?,?)")) {
                         ps.setString(1, billId);
                         ps.setString(2, customerId);
                         ps.executeUpdate();

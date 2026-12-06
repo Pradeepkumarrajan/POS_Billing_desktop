@@ -24,7 +24,7 @@ public class LoginFrame extends JFrame {
         System.setProperty("swing.aatext", "true");
     }
 
-    // ---------- theme (same as the other SmartPOS screens) ----------
+    // ---------- Billing Buddy brand theme ----------
     private static final Color NAVY  = new Color(15, 29, 49);
     private static final Color TEAL  = new Color(0, 150, 143);
     private static final Color BG    = new Color(244, 247, 251);
@@ -44,11 +44,18 @@ public class LoginFrame extends JFrame {
     private final AppButton signInButton = new AppButton("Sign in  →");
 
     public LoginFrame() {
-        super("SmartPOS | Sign in");
+        super("Billing Buddy | Sign in");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1020, 660);
         setMinimumSize(new Dimension(860, 600));
         setLocationRelativeTo(null);
+
+        // Use the Billing Buddy mascot as the desktop window icon too.
+        ImageIcon appIcon = createMascotIcon(128, 128);
+        if (appIcon != null) {
+            setIconImage(appIcon.getImage());
+        }
+
         setLayout(new GridLayout(1, 2));
         add(buildBrandPanel());
         add(buildFormPanel());
@@ -241,33 +248,48 @@ public class LoginFrame extends JFrame {
         }
     }
 
+    /**
+     * Loads /images/billing-buddy.png from src/main/resources and scales it smoothly.
+     * Returns null when the resource is missing so the login screen can still open.
+     */
+    private ImageIcon createMascotIcon(int width, int height) {
+        java.net.URL imageUrl = getClass().getResource("/images/billing-buddy.png");
+        if (imageUrl == null) {
+            return null;
+        }
+
+        ImageIcon original = new ImageIcon(imageUrl);
+        Image scaled = original.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH);
+        return new ImageIcon(scaled);
+    }
+
     private JPanel buildBrandPanel() {
         BrandPanel p = new BrandPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setBorder(new EmptyBorder(56, 52, 40, 46));
 
-        JLabel logo = new JLabel("S", SwingConstants.CENTER) {
-            @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(TEAL);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
-                g2.setColor(new Color(255, 255, 255, 50));
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        logo.setForeground(Color.WHITE);
-        logo.setFont(ui(Font.BOLD, 36));
-        logo.setPreferredSize(new Dimension(70, 70));
-        logo.setMinimumSize(new Dimension(70, 70));
-        logo.setMaximumSize(new Dimension(70, 70));
+        // Billing Buddy rabbit mascot. Keep the image at the resource path noted below.
+        ImageIcon mascotIcon = createMascotIcon(116, 116);
+        JLabel logo;
+        if (mascotIcon != null) {
+            logo = new JLabel(mascotIcon);
+        } else {
+            // Friendly fallback if the image has not yet been copied into resources.
+            logo = new JLabel("BB", SwingConstants.CENTER);
+            logo.setOpaque(true);
+            logo.setBackground(TEAL);
+            logo.setForeground(Color.WHITE);
+            logo.setFont(ui(Font.BOLD, 30));
+            logo.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 70), 2));
+        }
+        logo.setPreferredSize(new Dimension(116, 116));
+        logo.setMinimumSize(new Dimension(116, 116));
+        logo.setMaximumSize(new Dimension(116, 116));
         logo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         p.add(logo);
-        p.add(Box.createVerticalStrut(24));
-        p.add(lbl("SmartPOS", ui(Font.BOLD, 40), Color.WHITE));
+        p.add(Box.createVerticalStrut(18));
+        p.add(lbl("Billing Buddy", ui(Font.BOLD, 40), Color.WHITE));
         p.add(Box.createVerticalStrut(8));
         p.add(lbl("Retail, billing & business management", ui(Font.PLAIN, 17), new Color(225, 238, 248)));
         p.add(Box.createVerticalStrut(44));

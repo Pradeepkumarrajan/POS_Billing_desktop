@@ -55,46 +55,43 @@ public class AccountDao {
     // ---------- schema ----------
     private static volatile boolean ready;
 
-    /** Creates the account / return tables if they do not exist yet. Safe to call many times. */
+    /** Creates the account / return tables (all prefixed acct_) if they do not exist yet. Safe to call many times. */
     public static void ensureSchema() {
         if (ready) return;
         synchronized (AccountDao.class) {
             if (ready) return;
             String[] ddl = {
-                "CREATE TABLE IF NOT EXISTS bill_customer(bill_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_bill_customer_cust ON bill_customer(customer_id)",
+                "CREATE TABLE IF NOT EXISTS acct_bill_customer(bill_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL)",
+                "CREATE INDEX IF NOT EXISTS idx_acct_bill_customer_cust ON acct_bill_customer(customer_id)",
 
-                "CREATE TABLE IF NOT EXISTS customer_receipt(id TEXT PRIMARY KEY, receipt_no TEXT NOT NULL, "
+                "CREATE TABLE IF NOT EXISTS acct_customer_receipt(id TEXT PRIMARY KEY, receipt_no TEXT NOT NULL, "
                     + "customer_id TEXT NOT NULL, amount TEXT NOT NULL, mode TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_receipt_cust ON customer_receipt(customer_id)",
+                "CREATE INDEX IF NOT EXISTS idx_acct_receipt_cust ON acct_customer_receipt(customer_id)",
 
-                "CREATE TABLE IF NOT EXISTS receipt_allocation(id TEXT PRIMARY KEY, receipt_id TEXT NOT NULL, "
+                "CREATE TABLE IF NOT EXISTS acct_receipt_allocation(id TEXT PRIMARY KEY, receipt_id TEXT NOT NULL, "
                     + "target_type TEXT NOT NULL, bill_id TEXT, amount TEXT NOT NULL, created_at INTEGER NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_alloc_receipt ON receipt_allocation(receipt_id)",
+                "CREATE INDEX IF NOT EXISTS idx_acct_alloc_receipt ON acct_receipt_allocation(receipt_id)",
 
-                "CREATE TABLE IF NOT EXISTS sales_return(id TEXT PRIMARY KEY, return_no TEXT NOT NULL, bill_id TEXT NOT NULL, "
+                "CREATE TABLE IF NOT EXISTS acct_sales_return(id TEXT PRIMARY KEY, return_no TEXT NOT NULL, bill_id TEXT NOT NULL, "
                     + "customer_id TEXT, total TEXT NOT NULL, adjusted TEXT NOT NULL, refunded TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_sret_bill ON sales_return(bill_id)",
+                "CREATE INDEX IF NOT EXISTS idx_acct_sret_bill ON acct_sales_return(bill_id)",
 
-                "CREATE TABLE IF NOT EXISTS sales_return_item(id TEXT PRIMARY KEY, return_id TEXT NOT NULL, product_id TEXT NOT NULL, "
+                "CREATE TABLE IF NOT EXISTS acct_sales_return_item(id TEXT PRIMARY KEY, return_id TEXT NOT NULL, product_id TEXT NOT NULL, "
                     + "product_name TEXT, qty TEXT NOT NULL, rate TEXT NOT NULL, line_total TEXT NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_sretitem_ret ON sales_return_item(return_id)",
+                "CREATE INDEX IF NOT EXISTS idx_acct_sretitem_ret ON acct_sales_return_item(return_id)",
 
-                "CREATE TABLE IF NOT EXISTS supplier_return(id TEXT PRIMARY KEY, return_no TEXT NOT NULL, supplier_id TEXT NOT NULL, "
+                "CREATE TABLE IF NOT EXISTS acct_supplier_return(id TEXT PRIMARY KEY, return_no TEXT NOT NULL, supplier_id TEXT NOT NULL, "
                     + "supplier_name TEXT, total TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL)",
 
-                "CREATE TABLE IF NOT EXISTS supplier_return_item(id TEXT PRIMARY KEY, return_id TEXT NOT NULL, product_id TEXT NOT NULL, "
+                "CREATE TABLE IF NOT EXISTS acct_supplier_return_item(id TEXT PRIMARY KEY, return_id TEXT NOT NULL, product_id TEXT NOT NULL, "
                     + "product_name TEXT, qty TEXT NOT NULL, rate TEXT NOT NULL, line_total TEXT NOT NULL)"
             };
             try (Connection c = Database.get(); Statement s = c.createStatement()) {
                 for (String d : ddl) s.execute(d);
                 ready = true;
-           } catch (SQLException e) {
-    e.printStackTrace();
-    throw new RuntimeException(
-        "Could not prepare account tables: " + e.getMessage(), e
-    );
-}
+            } catch (SQLException e) {
+                throw new RuntimeException("Could not prepare account tables", e);
+            }
         }
     }
 
@@ -149,7 +146,7 @@ public class AccountDao {
     /** Payments received from the customer, newest first. */
     public List<Receipt> receipts(String customerId) {
         String sql = "SELECT id, receipt_no, customer_id, amount, mode, COALESCE(note,''), created_at "
-                + "FROM customer_receipt WHERE customer_id = ? ORDER BY created_at DESC";
+                + "FROM acct_customer_receipt WHERE customer_id = ? ORDER BY created_at DESC";
         List<Receipt> list = new ArrayList<>();
         try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, customerId);
@@ -167,7 +164,7 @@ public class AccountDao {
 
     public List<RecentReceipt> recentReceipts(int limit) {
         String sql = "SELECT r.receipt_no, COALESCE(l.name,'-'), r.amount, r.mode, r.created_at "
-                + "FROM customer_receipt r LEFT JOIN ledger_master l ON l.id = r.customer_id "
+                + "FROM acct_customer_receipt r LEFT JOIN ledger_master l ON l.id = r.customer_id "
                 + "ORDER BY r.created_at DESC LIMIT ?";
         List<RecentReceipt> list = new ArrayList<>();
         try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -207,13 +204,13 @@ public class AccountDao {
 
                 int next = 1;
                 try (Statement s = c.createStatement();
-                     ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM customer_receipt")) {
+                     ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM acct_customer_receipt")) {
                     if (rs.next()) next = rs.getInt(1) + 1;
                 }
                 String receiptNo = String.format("RCT-%06d", next);
 
                 try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO customer_receipt(id,receipt_no,customer_id,amount,mode,note,created_at) VALUES(?,?,?,?,?,?,?)")) {
+                        "INSERT INTO acct_customer_receipt(id,receipt_no,customer_id,amount,mode,note,created_at) VALUES(?,?,?,?,?,?,?)")) {
                     ps.setString(1, receiptId);
                     ps.setString(2, receiptNo);
                     ps.setString(3, customerId);
@@ -286,9 +283,9 @@ public class AccountDao {
         }
         long since = startOfToday();
         try (Connection c = Database.get()) {
-            Sum rec = sumSince(c, "customer_receipt", "amount", since);
-            Sum cr = sumSince(c, "sales_return", "total", since);
-            Sum sr = sumSince(c, "supplier_return", "total", since);
+            Sum rec = sumSince(c, "acct_customer_receipt", "amount", since);
+            Sum cr = sumSince(c, "acct_sales_return", "total", since);
+            Sum sr = sumSince(c, "acct_supplier_return", "total", since);
             return new Stats(money(receivable), dueCustomers,
                     money(rec.total()), rec.count(),
                     money(cr.total()), cr.count(),
@@ -336,7 +333,7 @@ public class AccountDao {
         int count = 0;
         long last = 0;
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT amount, created_at FROM customer_receipt WHERE customer_id = ?")) {
+                "SELECT amount, created_at FROM acct_customer_receipt WHERE customer_id = ?")) {
             ps.setString(1, l.getId());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -356,7 +353,7 @@ public class AccountDao {
         Map<String, BigDecimal> paid = new HashMap<>();
         try (PreparedStatement ps = c.prepareStatement(
                 "SELECT p.bill_id, p.amount FROM payment p "
-                        + "JOIN bill_customer bc ON bc.bill_id = p.bill_id WHERE bc.customer_id = ?")) {
+                        + "JOIN acct_bill_customer bc ON bc.bill_id = p.bill_id WHERE bc.customer_id = ?")) {
             ps.setString(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) paid.merge(rs.getString(1), dec(rs.getString(2)), BigDecimal::add);
@@ -366,7 +363,7 @@ public class AccountDao {
         List<BillDue> list = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(
                 "SELECT b.id, b.bill_no, b.created_at, COALESCE(b.grand_total,'0') FROM bill b "
-                        + "JOIN bill_customer bc ON bc.bill_id = b.id WHERE bc.customer_id = ? "
+                        + "JOIN acct_bill_customer bc ON bc.bill_id = b.id WHERE bc.customer_id = ? "
                         + "ORDER BY b.created_at, b.bill_no")) {
             ps.setString(1, customerId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -385,7 +382,7 @@ public class AccountDao {
     private BigDecimal sumAlloc(Connection c, String customerId, String type) throws SQLException {
         BigDecimal sum = BigDecimal.ZERO;
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT a.amount FROM receipt_allocation a JOIN customer_receipt r ON r.id = a.receipt_id "
+                "SELECT a.amount FROM acct_receipt_allocation a JOIN acct_customer_receipt r ON r.id = a.receipt_id "
                         + "WHERE r.customer_id = ? AND a.target_type = ?")) {
             ps.setString(1, customerId);
             ps.setString(2, type);
@@ -411,7 +408,7 @@ public class AccountDao {
     private void allocate(Connection c, String receiptId, String type, String billId,
                           BigDecimal amount, long now) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO receipt_allocation(id,receipt_id,target_type,bill_id,amount,created_at) VALUES(?,?,?,?,?,?)")) {
+                "INSERT INTO acct_receipt_allocation(id,receipt_id,target_type,bill_id,amount,created_at) VALUES(?,?,?,?,?,?)")) {
             ps.setString(1, UUID.randomUUID().toString());
             ps.setString(2, receiptId);
             ps.setString(3, type);

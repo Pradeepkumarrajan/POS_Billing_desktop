@@ -623,6 +623,13 @@ public final class Database {
             ensureColumn(c, "product", "section_id", "TEXT");
             ensureColumn(c, "product", "rack_id", "TEXT");
             ensureColumn(c, "product", "unit", "TEXT DEFAULT 'PCS'");
+            try (Statement st = c.createStatement()) {
+    st.executeUpdate("""
+        UPDATE product
+        SET unit = 'PCS'
+        WHERE unit IS NULL OR TRIM(unit) = ''
+    """);
+}
             ensureColumn(c, "product", "hsn_code", "TEXT");
             ensureColumn(c, "product", "purchase_price", "TEXT DEFAULT '0'");
             ensureColumn(c, "product", "mrp", "TEXT DEFAULT '0'");
@@ -877,6 +884,7 @@ public final class Database {
             }
         }
     }
+    
 
     // =====================================
     // DEFAULT LEDGER GROUPS

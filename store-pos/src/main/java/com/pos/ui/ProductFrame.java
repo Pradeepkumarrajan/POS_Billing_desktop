@@ -22,6 +22,7 @@ import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.Comparator;
+import com.pos.security.Permission;
 
 public class ProductFrame extends JFrame {
 
@@ -40,7 +41,10 @@ public class ProductFrame extends JFrame {
 
     private final DefaultTableModel model =
             new DefaultTableModel(
-                    new String[]{"PRODUCT NAME", "BARCODE", "SALE PRICE", "TAX %", "STOCK"}, 0) {
+                    new String[]{
+    "PRODUCT NAME", "BARCODE", "SALE PRICE",
+    "TAX %", "UNIT", "STOCK"
+}, 0) {
                 @Override
                 public boolean isCellEditable(int row, int column) {
                     return false;
@@ -66,7 +70,8 @@ public class ProductFrame extends JFrame {
 
         super("SmartPOS | Product Master");
 
-        if (UserSession.current() == null || !UserSession.current().isAdmin()) {
+                if (UserSession.current() == null
+                || !UserSession.current().can(Permission.PRODUCTS)) {
             JOptionPane.showMessageDialog(null,
                     "Administrator access is required.",
                     "Access Denied", JOptionPane.WARNING_MESSAGE);
@@ -93,6 +98,11 @@ public class ProductFrame extends JFrame {
         add(body, BorderLayout.CENTER);
 
         add(createFooter(), BorderLayout.SOUTH);
+        
+              unit.setFont(ui(Font.PLAIN, 14));
+unit.setForeground(TEXT);
+unit.setBackground(new Color(247, 249, 252));
+unit.setPreferredSize(new Dimension(100, 40));
 
         loadProducts();
         setupShortcuts();
@@ -104,6 +114,19 @@ public class ProductFrame extends JFrame {
         if (denied) return;
         super.setVisible(b);
     }
+    
+    
+    
+        private final JComboBox<String> unit = new JComboBox<>(
+        new String[]{
+            "PCS", "NOS", "KG", "G", "LTR",
+            "ML", "MTR", "FT", "BOX", "PACK", "DOZEN"
+        }
+                
+                
+);
+        
+  
 
     // =====================================================================
     //  SMALL COMPONENTS
@@ -319,6 +342,8 @@ public class ProductFrame extends JFrame {
         header.add(right, BorderLayout.EAST);
         return header;
     }
+    
+
 
     // =====================================================================
     //  ADD PRODUCT FORM
@@ -343,11 +368,12 @@ public class ProductFrame extends JFrame {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.anchor = GridBagConstraints.SOUTH;
 
-        addFieldToRow(row, gbc, 0, "Product Name *", name, 2.2);
-        addFieldToRow(row, gbc, 1, "Barcode", barcode, 1.5);
-        addFieldToRow(row, gbc, 2, "Sale Price (₹) *", price, 1.0);
-        addFieldToRow(row, gbc, 3, "Tax (%)", tax, 0.7);
-        addFieldToRow(row, gbc, 4, "Opening Stock", stock, 0.8);
+       addFieldToRow(row, gbc, 0, "Product Name *", name, 2.0);
+addFieldToRow(row, gbc, 1, "Barcode", barcode, 1.4);
+addFieldToRow(row, gbc, 2, "Sale Price (₹) *", price, 1.0);
+addFieldToRow(row, gbc, 3, "Tax (%)", tax, 0.7);
+addFieldToRow(row, gbc, 4, "Unit *", unit, 0.9);
+addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
 
         AppButton clear = new AppButton("Clear", Kind.SOFT);
         AppButton save = new AppButton("+  Save Product", Kind.PRIMARY);
@@ -370,20 +396,32 @@ public class ProductFrame extends JFrame {
         return card;
     }
 
-    private void addFieldToRow(JPanel panel, GridBagConstraints gbc, int column,
-                               String labelText, JTextField field, double weight) {
+   private void addFieldToRow(
+        JPanel panel,
+        GridBagConstraints gbc,
+        int column,
+        String labelText,
+        JComponent field,
+        double weight
+) {
 
-        JPanel fieldPanel = new JPanel(new BorderLayout(0, 6));
-        fieldPanel.setOpaque(false);
-        fieldPanel.add(lbl(labelText, ui(Font.BOLD, 12), TEXT), BorderLayout.NORTH);
-        fieldPanel.add(field, BorderLayout.CENTER);
+    JPanel fieldPanel = new JPanel(new BorderLayout(0, 6));
+    fieldPanel.setOpaque(false);
 
-        gbc.gridx = column;
-        gbc.weightx = weight;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(0, 0, 0, 12);
-        panel.add(fieldPanel, gbc);
-    }
+    fieldPanel.add(
+            lbl(labelText, ui(Font.BOLD, 12), TEXT),
+            BorderLayout.NORTH
+    );
+
+    fieldPanel.add(field, BorderLayout.CENTER);
+
+    gbc.gridx = column;
+    gbc.weightx = weight;
+    gbc.fill = GridBagConstraints.HORIZONTAL;
+    gbc.insets = new Insets(0, 0, 0, 12);
+
+    panel.add(fieldPanel, gbc);
+}
 
     // =====================================================================
     //  PRODUCT TABLE
@@ -468,14 +506,16 @@ public class ProductFrame extends JFrame {
         sorter = new TableRowSorter<>(model);
         sorter.setComparator(2, NUMERIC);
         sorter.setComparator(3, NUMERIC);
-        sorter.setComparator(4, NUMERIC);
+        sorter.setComparator(5, NUMERIC);
+      
         table.setRowSorter(sorter);
 
-        table.getColumnModel().getColumn(0).setPreferredWidth(300);
-        table.getColumnModel().getColumn(1).setPreferredWidth(190);
-        table.getColumnModel().getColumn(2).setPreferredWidth(150);
-        table.getColumnModel().getColumn(3).setPreferredWidth(100);
-        table.getColumnModel().getColumn(4).setPreferredWidth(120);
+      table.getColumnModel().getColumn(0).setPreferredWidth(260);
+table.getColumnModel().getColumn(1).setPreferredWidth(150);
+table.getColumnModel().getColumn(2).setPreferredWidth(130);
+table.getColumnModel().getColumn(3).setPreferredWidth(90);
+table.getColumnModel().getColumn(4).setPreferredWidth(100);
+table.getColumnModel().getColumn(5).setPreferredWidth(110);
 
         table.setDefaultRenderer(Object.class, new ProductTableRenderer());
 
@@ -507,9 +547,11 @@ public class ProductFrame extends JFrame {
         return card;
     }
 
-    private static int alignFor(int col) {
-        return col >= 2 ? SwingConstants.RIGHT : SwingConstants.LEFT;
-    }
+private static int alignFor(int col) {
+    return (col == 2 || col == 3 || col == 5)
+            ? SwingConstants.RIGHT
+            : SwingConstants.LEFT;
+}
 
     private static class HeaderRenderer extends DefaultTableCellRenderer {
         @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel,
@@ -547,7 +589,7 @@ public class ProductFrame extends JFrame {
                 case 0 -> setFont(ui(Font.BOLD, 14));
                 case 1 -> setForeground(MUTED);
                 case 2 -> setFont(ui(Font.BOLD, 14));
-                case 4 -> {
+                case 5 -> {
                     boolean out = toNumber(value).signum() <= 0;
                     setForeground(out ? ERR : new Color(45, 135, 105));
                     setFont(ui(Font.BOLD, 14));
@@ -594,13 +636,14 @@ public class ProductFrame extends JFrame {
 
                 if (p.stock().signum() <= 0) outOfStock++;
 
-                model.addRow(new Object[]{
-                        p.name(),
-                        p.barcode(),
-                        "₹ " + p.salePrice().toPlainString(),
-                        p.taxPercent().stripTrailingZeros().toPlainString() + "%",
-                        p.stock().stripTrailingZeros().toPlainString()
-                });
+              model.addRow(new Object[]{
+        p.name(),
+        p.barcode(),
+        "₹ " + p.salePrice().toPlainString(),
+        p.taxPercent().stripTrailingZeros().toPlainString() + "%",
+        p.unit(),
+        p.stock().stripTrailingZeros().toPlainString()
+});
             }
 
             totalChip.setValue(model.getRowCount());
@@ -645,7 +688,16 @@ public class ProductFrame extends JFrame {
                 return;
             }
 
-            dao.insert(productName, productBarcode, salePrice, taxValue, stockValue);
+            String selectedUnit = String.valueOf(unit.getSelectedItem());
+
+dao.insert(
+        productName,
+        productBarcode,
+        salePrice,
+        taxValue,
+        stockValue,
+        selectedUnit
+);
 
             showMessage("Product saved successfully!", TEAL);
 
@@ -667,6 +719,7 @@ public class ProductFrame extends JFrame {
         price.setText("");
         tax.setText("0");
         stock.setText("0");
+        unit.setSelectedItem("PCS");
 
         name.requestFocusInWindow();
 

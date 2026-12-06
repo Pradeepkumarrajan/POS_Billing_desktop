@@ -24,6 +24,7 @@ import java.sql.SQLException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import com.pos.security.Permission;
 
 public class CustomerFrame extends JFrame {
 
@@ -109,7 +110,7 @@ public class CustomerFrame extends JFrame {
 
     public CustomerFrame() {
 
-        if (UserSession.current() == null || !UserSession.current().isAdmin()) {
+                if (UserSession.current() == null || !UserSession.current().can(Permission.CUSTOMERS)) {
             JOptionPane.showMessageDialog(null, "Admin access required.");
             denied = true;
             dispose();

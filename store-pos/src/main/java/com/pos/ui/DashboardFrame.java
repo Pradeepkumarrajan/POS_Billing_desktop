@@ -6,6 +6,7 @@ import com.pos.dao.InvoiceReportDao.InvoiceRow;
 import com.pos.dao.ProductDao;
 import com.pos.model.Product;
 import com.pos.security.UserSession;
+import com.pos.security.Permission;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -39,6 +40,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import javax.swing.plaf.basic.BasicButtonUI;
 
 public class DashboardFrame extends JFrame {
 
@@ -53,9 +55,11 @@ public class DashboardFrame extends JFrame {
     private final UserSession user = UserSession.current();
     private JPanel dashboardPanel;
     private DashboardStatsDao.Snapshot lastSnapshot;
+    
+    private JDialog chatDialog;
 
     public DashboardFrame() {
-        super("SmartPOS | Dashboard");
+       super("Billing Buddy | Dashboard");
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1320, 850);
@@ -357,22 +361,19 @@ public class DashboardFrame extends JFrame {
         // BRAND
         Block brand = new Block(new BorderLayout(10, 0));
         brand.setBorder(new EmptyBorder(0, 4, 0, 0));
+ImageIcon logoIcon = new ImageIcon(
+    getClass().getResource("/images/billing-buddy.png")
+);
 
-        JLabel mark = new JLabel("S", SwingConstants.CENTER) {
-            @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(TEAL);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
+Image scaled = logoIcon.getImage()
+    .getScaledInstance(44, 44, Image.SCALE_SMOOTH);
+
+JLabel mark = new JLabel(new ImageIcon(scaled));
         mark.setForeground(Color.WHITE);
         mark.setFont(ui(Font.BOLD, 20));
         mark.setPreferredSize(new Dimension(38, 38));
 
-        JLabel logo = new JLabel("SmartPOS");
+        JLabel logo = new JLabel("Billing Buddy");
         logo.setForeground(Color.WHITE);
         logo.setFont(ui(Font.BOLD, 21));
 
@@ -391,48 +392,86 @@ public class DashboardFrame extends JFrame {
         side.add(Box.createVerticalStrut(14));
 
         addSidebarLabel(side, "MODULES");
+        
+        
+                addModule(side, "▣", "SALES", true,
+                new Object[]{"▤", "Sales Billing", Permission.SALES_BILLING, (Runnable) this::openBilling},
+                new Object[]{"▧", "Invoice Reports", Permission.INVOICE_REPORTS, (Runnable) this::openInvoiceReports});
 
-        if (user.isAdmin()) {
-            addSection(side, "▣", "SALES", true,
-                    new String[][]{{"▤", "Sales Billing"}, {"▧", "Invoice Reports"}},
-                    new Runnable[]{this::openBilling, this::openInvoiceReports});
+        addModule(side, "▦", "INVENTORY", false,
+                new Object[]{"□", "Products", Permission.PRODUCTS, (Runnable) this::openProducts},
+                new Object[]{"▥", "Inventory Masters", Permission.INVENTORY_MASTERS, (Runnable) this::openMasters});
 
-            addSection(side, "▦", "INVENTORY", false,
-                    new String[][]{{"□", "Products"}, {"▥", "Inventory Masters"}},
-                    new Runnable[]{
-                            () -> new ProductFrame().setVisible(true),
-                            () -> new MasterManagementFrame().setVisible(true)});
+        addModule(side, "↘", "PURCHASES", false,
+                new Object[]{"＋", "Purchases", Permission.PURCHASES, (Runnable) this::openPurchases},
+                new Object[]{"●", "Supplier Management", Permission.SUPPLIERS, (Runnable) this::openSuppliers});
 
-            addSection(side, "↘", "PURCHASES", false,
-                    new String[][]{{"＋", "Purchases"}, {"●", "Supplier Management"}},
-                    new Runnable[]{
-                            () -> new PurchaseManagementFrame().setVisible(true),
-                            () -> new SupplierFrame().setVisible(true)});
+        addModule(side, "₹", "ACCOUNTS", false,
+                new Object[]{"≡", "Ledger Creation", Permission.LEDGERS, (Runnable) this::openLedgers},
+                new Object[]{"●", "Customer Management", Permission.CUSTOMERS, (Runnable) this::openCustomers},
+                new Object[]{"₹", "Customer Accounts", Permission.ACCOUNTS_VIEW, (Runnable) this::openCustomerAccounts});
 
-            addSection(side, "₹", "ACCOUNTS", false,
-                    new String[][]{{"≡", "Ledger Creation"}, {"●", "Customer Management"}},
-                    new Runnable[]{
-                            () -> new LedgerFrame().setVisible(true),
-                            () -> new CustomerFrame().setVisible(true)});
+        addModule(side, "➜", "DELIVERY", false,
+                new Object[]{"▱", "Delivery Challan", Permission.DELIVERY_CHALLAN, (Runnable) this::openDeliveryChallan},
+                new Object[]{"▤", "DC Register", Permission.DC_REGISTER, (Runnable) this::openDeliveryChallanRegister});
 
-            addSection(side, "➜", "DELIVERY", false,
-                    new String[][]{{"▱", "Delivery Challan"}, {"▤", "DC Register"}},
-                    new Runnable[]{this::openDeliveryChallan, this::openDeliveryChallanRegister});
+        addModule(side, "▤", "REPORTS", false,
+                new Object[]{"▥", "Reports & Analytics", Permission.REPORTS, (Runnable) this::openReports});
 
-            addSection(side, "▤", "REPORTS", false,
-                    new String[][]{{"▥", "Reports & Analytics"}},
-                    new Runnable[]{this::openReports});
+        addModule(side, "⚙", "SETTINGS", false,
+                new Object[]{"●", "User Management", "ADMIN", (Runnable) this::openUsers},
+                new Object[]{"⚙", "Shop Settings", Permission.SHOP_SETTINGS, (Runnable) this::openShopSettings});
+        
+        
 
-            addSection(side, "⚙", "SETTINGS", false,
-                    new String[][]{{"●", "User Management"}, {"⚙", "Shop Settings"}},
-                    new Runnable[]{
-                            () -> new UserManagementFrame().setVisible(true),
-                            this::openShopSettings});
-        } else {
-            addSection(side, "▣", "SALES", true,
-                    new String[][]{{"▤", "Sales Billing"}},
-                    new Runnable[]{this::openBilling});
-        }
+//        if (user.isAdmin()) {
+//            addSection(side, "▣", "SALES", true,
+//                    new String[][]{{"▤", "Sales Billing"}, {"▧", "Invoice Reports"}},
+//                    new Runnable[]{this::openBilling, this::openInvoiceReports});
+//
+//            addSection(side, "▦", "INVENTORY", false,
+//                    new String[][]{{"□", "Products"}, {"▥", "Inventory Masters"}},
+//                    new Runnable[]{
+//                            () -> new ProductFrame().setVisible(true),
+//                            () -> new MasterManagementFrame().setVisible(true)});
+//
+//            addSection(side, "↘", "PURCHASES", false,
+//                    new String[][]{{"＋", "Purchases"}, {"●", "Supplier Management"}},
+//                    new Runnable[]{
+//                            () -> new PurchaseManagementFrame().setVisible(true),
+//                            () -> new SupplierFrame().setVisible(true)});
+//
+//            addSection(side, "₹", "ACCOUNTS", false,
+//                    new String[][]{{"≡", "Ledger Creation"}, {"●", "Customer Management"}},
+//                    new Runnable[]{
+//                            () -> new LedgerFrame().setVisible(true),
+//                            () -> new CustomerFrame().setVisible(true)});
+//
+//            addSection(side, "➜", "DELIVERY", false,
+//                    new String[][]{{"▱", "Delivery Challan"}, {"▤", "DC Register"}},
+//                    new Runnable[]{this::openDeliveryChallan, this::openDeliveryChallanRegister});
+//
+//            addSection(side, "▤", "REPORTS", false,
+//                    new String[][]{{"▥", "Reports & Analytics"}},
+//                    new Runnable[]{this::openReports});
+//
+//            addSection(side, "⚙", "SETTINGS", false,
+//                    new String[][]{{"●", "User Management"}, {"⚙", "Shop Settings"}},
+//                    new Runnable[]{
+//                            () -> new UserManagementFrame().setVisible(true),
+//                            this::openShopSettings});
+//            
+//                        addSection(side, "₹", "ACCOUNTS", false,
+//                    new String[][]{{"≡", "Ledger Creation"}, {"●", "Customer Management"}, {"₹", "Customer Accounts"}},
+//                    new Runnable[]{
+//                            () -> new LedgerFrame().setVisible(true),
+//                            () -> new CustomerFrame().setVisible(true),
+//                            () -> AccountsSection.showAll(this, this::refreshDashboard, false)});
+//        } else {
+//            addSection(side, "▣", "SALES", true,
+//                    new String[][]{{"▤", "Sales Billing"}},
+//                    new Runnable[]{this::openBilling});
+//        }
 
         side.add(Box.createVerticalGlue());
         side.add(Box.createVerticalStrut(18));
@@ -515,6 +554,24 @@ public class DashboardFrame extends JFrame {
         side.add(group);
         side.add(Box.createVerticalStrut(2));
     }
+    
+        private boolean can(Permission p) {
+        return user.can(p);
+    }
+
+    /** Items: {icon, label, Permission | "ADMIN", Runnable}. Items the user may not use are left out; empty sections vanish. */
+    private void addModule(JPanel side, String icon, String title, boolean expanded, Object[]... items) {
+        List<String[]> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (Object[] it : items) {
+            boolean ok = it[2] instanceof Permission p ? can(p) : user.isAdmin();
+            if (!ok) continue;
+            labels.add(new String[]{(String) it[0], (String) it[1]});
+            actions.add((Runnable) it[3]);
+        }
+        if (labels.isEmpty()) return;
+        addSection(side, icon, title, expanded, labels.toArray(new String[0][]), actions.toArray(new Runnable[0]));
+    }
 
     private String initials(String name) {
         if (name == null || name.isBlank()) return "U";
@@ -528,72 +585,121 @@ public class DashboardFrame extends JFrame {
     //  MAIN CONTENT
     // =====================================================================
 
-    private JPanel mainContent() {
+   
+private JPanel mainContent() {
 
-        JPanel outer = new JPanel(new BorderLayout());
-        outer.setBackground(BG);
+    JPanel outer = new JPanel(new BorderLayout());
+    outer.setBackground(BG);
 
-        ScrollablePanel page = new ScrollablePanel(false);
-        page.setOpaque(false);
-        page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
-        page.setBorder(new EmptyBorder(28, 32, 24, 32));
+    ScrollablePanel page = new ScrollablePanel(false);
+    page.setOpaque(false);
+    page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
+    page.setBorder(new EmptyBorder(28, 32, 24, 32));
 
-        final LocalDate today = LocalDate.now();
-        final LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        final LocalDate monthStart = today.withDayOfMonth(1);
+    final LocalDate today = LocalDate.now();
+    final LocalDate monday = today.with(
+            TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    final LocalDate monthStart = today.withDayOfMonth(1);
 
-        // ---------- TOP BAR ----------
-        Block top = new Block(new BorderLayout());
+    final boolean figures = can(Permission.DASHBOARD_FIGURES);
+    final boolean exporting = can(Permission.EXPORT_EXCEL);
+    boolean anything = false;
 
-        Block greeting = new Block();
-        greeting.setLayout(new BoxLayout(greeting, BoxLayout.Y_AXIS));
-        greeting.add(lbl("Welcome back, " + user.fullName(), ui(Font.BOLD, 28), TEXT));
-        greeting.add(Box.createVerticalStrut(6));
-        greeting.add(lbl("Here's your business overview for today.", ui(Font.PLAIN, 14), MUTED));
+    // ---------- TOP BAR ----------
+    Block top = new Block(new BorderLayout());
 
-        RoundedPanel datePill = new RoundedPanel(14, Color.WHITE);
-        datePill.setLayout(new FlowLayout(FlowLayout.CENTER, 10, 6));
-        JLabel date = new JLabel(today.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy")));
-        date.setForeground(new Color(75, 93, 115));
-        date.setFont(ui(Font.BOLD, 12));
-        date.setBorder(new EmptyBorder(0, 6, 0, 0));
-        PillButton refresh = new PillButton("↻  Refresh",
-                new Color(0, 150, 143, 20), TEAL, new Color(0, 150, 143, 45));
-        refresh.setFont(font("↻", Font.BOLD, 11));
-        refresh.setBorder(new EmptyBorder(6, 12, 6, 12));
-        refresh.addActionListener(e -> refreshDashboard());
+    Block greeting = new Block();
+    greeting.setLayout(new BoxLayout(greeting, BoxLayout.Y_AXIS));
 
-        PillButton exportAll = new PillButton("Export Excel", TEAL, Color.WHITE, new Color(0, 128, 122));
+    greeting.add(lbl(
+            "Welcome back, " + user.fullName(),
+            ui(Font.BOLD, 28), TEXT));
+
+    greeting.add(Box.createVerticalStrut(6));
+
+    greeting.add(lbl(
+            "Here's your business overview for today.",
+            ui(Font.PLAIN, 14), MUTED));
+
+    RoundedPanel datePill = new RoundedPanel(14, Color.WHITE);
+    datePill.setLayout(new FlowLayout(FlowLayout.CENTER, 10, 6));
+
+    JLabel date = new JLabel(
+            today.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy")));
+
+    date.setForeground(new Color(75, 93, 115));
+    date.setFont(ui(Font.BOLD, 12));
+    date.setBorder(new EmptyBorder(0, 6, 0, 0));
+
+    PillButton refresh = new PillButton(
+            "↻  Refresh",
+            new Color(0, 150, 143, 20),
+            TEAL,
+            new Color(0, 150, 143, 45));
+
+    refresh.setFont(font("↻", Font.BOLD, 11));
+    refresh.setBorder(new EmptyBorder(6, 12, 6, 12));
+    refresh.addActionListener(e -> refreshDashboard());
+
+    datePill.add(date);
+    datePill.add(refresh);
+
+    if (figures && exporting) {
+
+        PillButton exportAll = new PillButton(
+                "Export Excel",
+                TEAL,
+                Color.WHITE,
+                new Color(0, 128, 122));
+
         exportAll.setFont(ui(Font.BOLD, 11));
         exportAll.setBorder(new EmptyBorder(6, 14, 6, 14));
         exportAll.addActionListener(e -> exportSummary());
 
-        datePill.add(date);
-        datePill.add(refresh);
         datePill.add(exportAll);
+    }
 
-        JPanel pillWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 2));
-        pillWrap.setOpaque(false);
-        pillWrap.add(datePill);
+    JPanel pillWrap = new JPanel(
+            new FlowLayout(FlowLayout.RIGHT, 0, 2));
 
-        top.add(greeting, BorderLayout.WEST);
-        top.add(pillWrap, BorderLayout.EAST);
-        page.add(top);
-        page.add(Box.createVerticalStrut(22));
+    pillWrap.setOpaque(false);
+    pillWrap.add(datePill);
 
-        // ---------- BANNER ----------
-        GradientPanel banner = new GradientPanel();
-        banner.setBorder(new EmptyBorder(24, 28, 24, 28));
+    top.add(greeting, BorderLayout.WEST);
+    top.add(pillWrap, BorderLayout.EAST);
 
-        Block bannerText = new Block();
-        bannerText.setLayout(new BoxLayout(bannerText, BoxLayout.Y_AXIS));
-        bannerText.add(lbl("Your store. One smart workspace.", ui(Font.BOLD, 21), Color.WHITE));
-        bannerText.add(Box.createVerticalStrut(7));
-        bannerText.add(lbl("Manage billing, stock, purchases and your daily operations.",
-                ui(Font.PLAIN, 13), new Color(205, 226, 240)));
+    page.add(top);
+    page.add(Box.createVerticalStrut(22));
 
-        PillButton startBill = new PillButton("Start new bill  →",
-                Color.WHITE, new Color(8, 90, 95), new Color(228, 246, 245));
+    // ---------- BANNER ----------
+    GradientPanel banner = new GradientPanel();
+    banner.setBorder(new EmptyBorder(24, 28, 24, 28));
+
+    Block bannerText = new Block();
+    bannerText.setLayout(new BoxLayout(
+            bannerText, BoxLayout.Y_AXIS));
+
+    bannerText.add(lbl(
+            "Your store. One smart workspace.",
+            ui(Font.BOLD, 21), Color.WHITE));
+
+    bannerText.add(Box.createVerticalStrut(7));
+
+    bannerText.add(lbl(
+            "Manage billing, stock, purchases and your daily operations.",
+            ui(Font.PLAIN, 13),
+            new Color(205, 226, 240)));
+
+    banner.add(bannerText, BorderLayout.CENTER);
+
+    if (can(Permission.SALES_BILLING)) {
+
+        PillButton startBill = new PillButton(
+                "Start new bill  →",
+                Color.WHITE,
+                new Color(8, 90, 95),
+                new Color(228, 246, 245));
+
         startBill.setFont(ui(Font.BOLD, 13));
         startBill.setBorder(new EmptyBorder(12, 22, 12, 22));
         startBill.addActionListener(e -> openBilling());
@@ -602,131 +708,442 @@ public class DashboardFrame extends JFrame {
         btnWrap.setOpaque(false);
         btnWrap.add(startBill);
 
-        banner.add(bannerText, BorderLayout.CENTER);
         banner.add(btnWrap, BorderLayout.EAST);
-        page.add(banner);
-        page.add(Box.createVerticalStrut(26));
+    }
 
-        // ---------- LIVE DATA ----------
-        DashboardStatsDao.Snapshot snapshot;
+    page.add(banner);
+    page.add(Box.createVerticalStrut(26));
+
+    // ---------- BUSINESS FIGURES ----------
+    DashboardStatsDao.Snapshot snapshot = null;
+
+    if (figures) {
+
+        anything = true;
+
         try {
             snapshot = new DashboardStatsDao().load(LocalDate.now());
+
         } catch (RuntimeException ex) {
+
             snapshot = DashboardStatsDao.Snapshot.empty();
-            JOptionPane.showMessageDialog(this,
+
+            JOptionPane.showMessageDialog(
+                    this,
                     "Unable to load dashboard data.\n" + ex.getMessage(),
-                    "Dashboard data", JOptionPane.WARNING_MESSAGE);
+                    "Dashboard data",
+                    JOptionPane.WARNING_MESSAGE);
         }
+
         lastSnapshot = snapshot;
 
-        page.add(sectionHeading("Business overview",
-                "Live figures  |  click any card to see the records and export to Excel"));
+        page.add(sectionHeading(
+                "Business overview",
+                "Live figures  |  click any card to see the records"
+                        + (exporting ? " and export to Excel" : "")));
+
         page.add(Box.createVerticalStrut(13));
 
-        Block metrics = new Block(new GridLayout(2, 3, 16, 16));
-        metrics.add(metric("TODAY'S SALES", money(snapshot.today().sales()),
-                snapshot.today().billCount() + " bills generated today", TEAL, "₹",
+        Block metrics = new Block(
+                new GridLayout(2, 3, 16, 16));
+
+        metrics.add(metric(
+                "TODAY'S SALES",
+                money(snapshot.today().sales()),
+                snapshot.today().billCount() + " bills generated today",
+                TEAL,
+                "₹",
                 () -> showSales("Today's Sales", today, today)));
-        metrics.add(metric("THIS WEEK'S SALES", money(snapshot.week().sales()),
-                snapshot.week().billCount() + " bills · Monday to today", new Color(69, 112, 190), "W",
+
+        metrics.add(metric(
+                "THIS WEEK'S SALES",
+                money(snapshot.week().sales()),
+                snapshot.week().billCount() + " bills · Monday to today",
+                new Color(69, 112, 190),
+                "W",
                 () -> showSales("This Week's Sales", monday, today)));
-        metrics.add(metric("THIS MONTH'S SALES", money(snapshot.month().sales()),
-                snapshot.month().billCount() + " bills · month to date", new Color(117, 83, 172), "M",
+
+        metrics.add(metric(
+                "THIS MONTH'S SALES",
+                money(snapshot.month().sales()),
+                snapshot.month().billCount() + " bills · month to date",
+                new Color(117, 83, 172),
+                "M",
                 () -> showSales("This Month's Sales", monthStart, today)));
-        metrics.add(metric("TODAY'S PURCHASES", money(snapshot.purchaseToday()),
-                "Goods received today", new Color(201, 126, 44), "P",
+
+        metrics.add(metric(
+                "TODAY'S PURCHASES",
+                money(snapshot.purchaseToday()),
+                "Goods received today",
+                new Color(201, 126, 44),
+                "P",
                 this::showPurchases));
-        metrics.add(metric("ACTIVE PRODUCTS", String.valueOf(snapshot.inventory().productCount()),
-                snapshot.inventory().outOfStockCount() + " out of stock", new Color(45, 135, 105), "SKU",
+
+        metrics.add(metric(
+                "ACTIVE PRODUCTS",
+                String.valueOf(snapshot.inventory().productCount()),
+                snapshot.inventory().outOfStockCount() + " out of stock",
+                new Color(45, 135, 105),
+                "SKU",
                 this::showProducts));
-        metrics.add(metric("LOW STOCK ALERTS", String.valueOf(snapshot.inventory().lowStockCount()),
-                "At or below minimum stock", new Color(220, 147, 45), "!",
+
+        metrics.add(metric(
+                "LOW STOCK ALERTS",
+                String.valueOf(snapshot.inventory().lowStockCount()),
+                "At or below minimum stock",
+                new Color(220, 147, 45),
+                "!",
                 this::showLowStock));
+
         page.add(metrics);
         page.add(Box.createVerticalStrut(26));
 
-        if (user.isAdmin()) {
-            page.add(sectionHeading("Inventory alerts",
-                    "Products that reached their configured minimum stock level",
-                    "View all & Export", this::showLowStock));
-            page.add(Box.createVerticalStrut(12));
-            page.add(buildLowStockPanel(snapshot.lowStock()));
-            page.add(Box.createVerticalStrut(24));
+    } else {
 
-            page.add(sectionHeading("Sales activity",
-                    "Recent invoices and best-selling products this month"));
-            page.add(Box.createVerticalStrut(12));
-            Block activity = new Block(new GridLayout(1, 2, 16, 0));
-            activity.add(buildRecentInvoicesPanel(snapshot.recentInvoices(), monthStart, today));
-            activity.add(buildTopProductsPanel(snapshot.topProducts()));
-            page.add(activity);
-            page.add(Box.createVerticalStrut(26));
-        }
+        lastSnapshot = null;
+    }
 
-        // ---------- QUICK ACCESS ----------
-        page.add(sectionHeading("Quick access", "Frequently used modules"));
+    // ---------- CUSTOMER ACCOUNTS ----------
+    if (can(Permission.ACCOUNTS_VIEW)) {
+
+        anything = true;
+
+        page.add(sectionHeading(
+                "Customer accounts",
+                "Who owes how much"
+                        + (can(Permission.ACCOUNTS_RECEIVE)
+                        ? "  |  receive payments and the balance updates instantly"
+                        : ""),
+                "View all accounts",
+                () -> AccountsSection.showAll(
+                        this, this::refreshDashboard, false)));
+
+        page.add(Box.createVerticalStrut(12));
+
+        page.add(AccountsSection.build(
+                this, this::refreshDashboard));
+
+        page.add(Box.createVerticalStrut(26));
+    }
+
+    // ---------- INVENTORY & SALES ACTIVITY ----------
+    if (figures && snapshot != null) {
+
+        page.add(sectionHeading(
+                "Inventory alerts",
+                "Products that reached their configured minimum stock level",
+                "View all & Export",
+                this::showLowStock));
+
+        page.add(Box.createVerticalStrut(12));
+
+        page.add(buildLowStockPanel(snapshot.lowStock()));
+
+        page.add(Box.createVerticalStrut(24));
+
+        page.add(sectionHeading(
+                "Sales activity",
+                "Recent invoices and best-selling products this month"));
+
+        page.add(Box.createVerticalStrut(12));
+
+        Block activity = new Block(
+                new GridLayout(1, 2, 16, 0));
+
+        activity.add(buildRecentInvoicesPanel(
+                snapshot.recentInvoices(), monthStart, today));
+
+        activity.add(buildTopProductsPanel(
+                snapshot.topProducts()));
+
+        page.add(activity);
+        page.add(Box.createVerticalStrut(26));
+    }
+
+    // ---------- QUICK ACCESS ----------
+    Color blue = new Color(66, 105, 174);
+    Color purple = new Color(117, 83, 172);
+    Color green = new Color(45, 135, 105);
+    Color orange = new Color(201, 126, 44);
+
+    Block cards = new Block(
+            new GridLayout(0, 3, 16, 16));
+
+    addCard(cards,
+            Permission.SALES_BILLING,
+            "Sales Billing",
+            "Create bills, scan items and print receipts",
+            "Open billing",
+            TEAL,
+            "B",
+            this::openBilling);
+
+    addCard(cards,
+            Permission.INVOICE_REPORTS,
+            "Invoice Reports",
+            "View invoices, payment status, outstanding balance and sales details",
+            "View invoices",
+            TEAL,
+            "I",
+            this::openInvoiceReports);
+
+    addCard(cards,
+            Permission.PRODUCTS,
+            "Product Management",
+            "Add products, update prices and maintain items",
+            "Manage products",
+            blue,
+            "P",
+            this::openProducts);
+
+    addCard(cards,
+            Permission.INVENTORY_MASTERS,
+            "Inventory Masters",
+            "Groups, brands, sections, racks and tax rates",
+            "Open masters",
+            purple,
+            "M",
+            this::openMasters);
+
+    if (user.isAdmin()) {
+
+        cards.add(actionCard(
+                "User Management",
+                "Staff accounts, roles and exactly what each user can access",
+                "Manage users",
+                green,
+                "U",
+                this::openUsers));
+    }
+
+    addCard(cards,
+            Permission.PURCHASES,
+            "Purchase Management",
+            "Purchase orders and supplier goods receiving",
+            "Manage purchases",
+            orange,
+            "P",
+            this::openPurchases);
+
+    addCard(cards,
+            Permission.LEDGERS,
+            "Ledger Creation",
+            "Manage customers, suppliers and account balances",
+            "Manage ledgers",
+            TEAL,
+            "L",
+            this::openLedgers);
+
+    addCard(cards,
+            Permission.CUSTOMERS,
+            "Customer Management",
+            "Manage customers, contact details and balances",
+            "Manage customers",
+            purple,
+            "C",
+            this::openCustomers);
+
+    addCard(cards,
+            Permission.ACCOUNTS_VIEW,
+            "Customer Accounts",
+            "Paid, pending balance and payment history of every customer",
+            "Open accounts",
+            green,
+            "A",
+            this::openCustomerAccounts);
+
+    addCard(cards,
+            Permission.SUPPLIERS,
+            "Supplier Management",
+            "Manage suppliers, GSTIN and account balances",
+            "Manage suppliers",
+            new Color(45, 105, 175),
+            "S",
+            this::openSuppliers);
+
+    addCard(cards,
+            Permission.DELIVERY_CHALLAN,
+            "Delivery Challan",
+            "Prepare goods for delivery and save a DC draft",
+            "Create DC",
+            orange,
+            "D",
+            this::openDeliveryChallan);
+
+    addCard(cards,
+            Permission.DC_REGISTER,
+            "DC Register",
+            "View delivery challans, dispatch, delivery and convert DC into invoice",
+            "Manage DC",
+            TEAL,
+            "R",
+            this::openDeliveryChallanRegister);
+
+    addCard(cards,
+            Permission.REPORTS,
+            "Reports & Analytics",
+            "Generate sales, item-wise, payment, GST, purchase, stock and DC reports",
+            "Open reports",
+            green,
+            "A",
+            this::openReports);
+
+    addCard(cards,
+            Permission.SHOP_SETTINGS,
+            "Shop Settings",
+            "Update shop name, address, contact details and GSTIN used across documents",
+            "Manage shop details",
+            blue,
+            "S",
+            this::openShopSettings);
+
+    if (cards.getComponentCount() > 0) {
+
+        anything = true;
+
+        page.add(sectionHeading(
+                "Quick access",
+                "Frequently used modules"));
+
         page.add(Box.createVerticalStrut(13));
-
-        Block cards = new Block(new GridLayout(0, 3, 16, 16));
-        cards.add(actionCard("Sales Billing", "Create bills, scan items and print receipts",
-                "Open billing", TEAL, "B", this::openBilling));
-
-        if (user.isAdmin()) {
-            Color blue = new Color(66, 105, 174), purple = new Color(117, 83, 172),
-                  green = new Color(45, 135, 105), orange = new Color(201, 126, 44);
-
-            cards.add(actionCard("Invoice Reports",
-                    "View invoices, payment status, outstanding balance and sales details",
-                    "View invoices", TEAL, "I", this::openInvoiceReports));
-            cards.add(actionCard("Product Management",
-                    "Add products, update prices and maintain items",
-                    "Manage products", blue, "P", () -> new ProductFrame().setVisible(true)));
-            cards.add(actionCard("Inventory Masters",
-                    "Groups, brands, sections, racks and tax rates",
-                    "Open masters", purple, "M", () -> new MasterManagementFrame().setVisible(true)));
-            cards.add(actionCard("User Management",
-                    "Staff accounts, roles and access permissions",
-                    "Manage users", green, "U", () -> new UserManagementFrame().setVisible(true)));
-            cards.add(actionCard("Purchase Management",
-                    "Purchase orders and supplier goods receiving",
-                    "Manage purchases", orange, "P", () -> new PurchaseManagementFrame().setVisible(true)));
-            cards.add(actionCard("Ledger Creation",
-                    "Manage customers, suppliers and account balances",
-                    "Manage ledgers", TEAL, "L", () -> new LedgerFrame().setVisible(true)));
-            cards.add(actionCard("Customer Management",
-                    "Manage customers, contact details and balances",
-                    "Manage customers", purple, "C", () -> new CustomerFrame().setVisible(true)));
-            cards.add(actionCard("Supplier Management",
-                    "Manage suppliers, GSTIN and account balances",
-                    "Manage suppliers", new Color(45, 105, 175), "S", () -> new SupplierFrame().setVisible(true)));
-            cards.add(actionCard("Delivery Challan",
-                    "Prepare goods for delivery and save a DC draft",
-                    "Create DC", orange, "D", this::openDeliveryChallan));
-            cards.add(actionCard("DC Register",
-                    "View delivery challans, dispatch, delivery and convert DC into invoice",
-                    "Manage DC", TEAL, "R", this::openDeliveryChallanRegister));
-            cards.add(actionCard("Reports & Analytics",
-                    "Generate sales, item-wise, payment, GST, purchase, stock and DC reports",
-                    "Open reports", green, "A", this::openReports));
-            cards.add(actionCard("Shop Settings",
-                    "Update shop name, address, contact details and GSTIN used across documents",
-                    "Manage shop details", blue, "S", this::openShopSettings));
-        }
         page.add(cards);
         page.add(Box.createVerticalStrut(20));
+    }
 
-        page.add(lbl("SmartPOS  •  Retail management workspace", ui(Font.PLAIN, 11), new Color(148, 160, 176)));
+    // ---------- NO PERMISSION MESSAGE ----------
+    if (!anything) {
 
-        JScrollPane scroll = new JScrollPane(page);
-        scroll.setBorder(null);
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getVerticalScrollBar().setUnitIncrement(18);
-        scroll.getVerticalScrollBar().setPreferredSize(new Dimension(10, 0));
+        page.add(lbl(
+                "No modules have been assigned to your account yet.",
+                ui(Font.BOLD, 16),
+                TEXT));
 
-        outer.add(scroll, BorderLayout.CENTER);
-        return outer;
+        page.add(Box.createVerticalStrut(6));
+
+        page.add(lbl(
+                "Please ask your administrator to give you access.",
+                ui(Font.PLAIN, 13),
+                MUTED));
+
+        page.add(Box.createVerticalStrut(20));
+    }
+
+    // ---------- FOOTER ----------
+    page.add(lbl(
+            "Billing Buddy  •  Retail management workspace",
+            ui(Font.PLAIN, 11),
+            new Color(148, 160, 176)));
+
+    // ---------- SCROLL PANE ----------
+    JScrollPane scroll = new JScrollPane(page);
+
+    scroll.setBorder(null);
+    scroll.setOpaque(false);
+    scroll.getViewport().setOpaque(false);
+
+    scroll.setHorizontalScrollBarPolicy(
+            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+
+    scroll.getVerticalScrollBar().setUnitIncrement(18);
+    scroll.getVerticalScrollBar().setPreferredSize(
+            new Dimension(10, 0));
+
+    outer.add(scroll, BorderLayout.CENTER);
+
+    // =====================================================
+    // BILLING BUDDY CHAT BUTTON
+    // =====================================================
+
+    JPanel chatBar = new JPanel(
+            new FlowLayout(FlowLayout.RIGHT, 22, 12));
+
+    chatBar.setOpaque(true);
+    chatBar.setBackground(BG);
+
+    JButton chatButton = new JButton("Chat with Buddy");
+
+    // ---------- RABBIT IMAGE ----------
+    java.net.URL rabbitUrl =
+            getClass().getResource("/images/billing-buddy.png");
+
+    if (rabbitUrl != null) {
+
+        ImageIcon originalIcon = new ImageIcon(rabbitUrl);
+
+        Image rabbitImage = originalIcon.getImage()
+                .getScaledInstance(
+                        26,
+                        26,
+                        Image.SCALE_SMOOTH);
+
+        chatButton.setIcon(new ImageIcon(rabbitImage));
+        chatButton.setIconTextGap(10);
+
+    } else {
+
+        // Fallback if image is missing
+        chatButton.setText("🐰  Chat with Buddy");
+    }
+
+    // ---------- BUTTON DESIGN ----------
+    chatButton.setFont(ui(Font.BOLD, 14));
+    chatButton.setForeground(Color.WHITE);
+    chatButton.setBackground(TEAL);
+
+    chatButton.setOpaque(true);
+    chatButton.setContentAreaFilled(true);
+    chatButton.setFocusPainted(false);
+    chatButton.setBorderPainted(false);
+    chatButton.setRolloverEnabled(false);
+
+    chatButton.setCursor(
+            Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+    chatButton.setBorder(
+            new EmptyBorder(13, 22, 13, 22));
+
+    // Prevent default gray pressed effect
+    chatButton.setUI(
+            new javax.swing.plaf.basic.BasicButtonUI() {
+
+        @Override
+        protected void paintButtonPressed(
+                Graphics g, AbstractButton b) {
+            // Keep teal theme while clicking
+        }
+    });
+
+    // ---------- HOVER EFFECT ----------
+    chatButton.addMouseListener(new MouseAdapter() {
+
+        @Override
+        public void mouseEntered(MouseEvent e) {
+            chatButton.setBackground(
+                    new Color(0, 125, 120));
+        }
+
+        @Override
+        public void mouseExited(MouseEvent e) {
+            chatButton.setBackground(TEAL);
+        }
+    });
+
+    // ---------- OPEN CHATBOT ----------
+    chatButton.addActionListener(e -> openBuddyChat());
+
+    // IMPORTANT: Add button to chat bar
+    chatBar.add(chatButton);
+
+    // Add chat bar to dashboard bottom
+    outer.add(chatBar, BorderLayout.SOUTH);
+
+    return outer;
+}
+
+
+    private void addCard(Block cards, Permission p, String title, String desc, String cta,
+                         Color accent, String letter, Runnable action) {
+        if (can(p)) cards.add(actionCard(title, desc, cta, accent, letter, action));
     }
 
     private String money(BigDecimal amount) {
@@ -1003,6 +1420,457 @@ public class DashboardFrame extends JFrame {
         revalidate();
         repaint();
     }
+    
+    
+    // =====================================================================
+    // BILLING BUDDY - FLOATING CHATBOT
+    // =====================================================================
+
+   
+private void openBuddyChat() {
+
+    if (chatDialog != null && chatDialog.isDisplayable()) {
+        chatDialog.setVisible(true);
+        chatDialog.toFront();
+        return;
+    }
+
+    chatDialog = new JDialog(this, "Billing Buddy Assistant", false);
+    chatDialog.setSize(410, 580);
+    chatDialog.setMinimumSize(new Dimension(360, 480));
+    chatDialog.setLayout(new BorderLayout());
+    chatDialog.getContentPane().setBackground(Color.WHITE);
+
+    // ================= HEADER =================
+    JPanel header = new JPanel(new BorderLayout(12, 0));
+    header.setBackground(NAVY);
+    header.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+    // RABBIT MASCOT IMAGE
+    JLabel rabbitLabel;
+
+    java.net.URL rabbitUrl =
+            getClass().getResource("/images/billing-buddy.png");
+
+    if (rabbitUrl != null) {
+
+        ImageIcon originalIcon = new ImageIcon(rabbitUrl);
+
+        Image rabbitImage = originalIcon.getImage()
+                .getScaledInstance(48, 48, Image.SCALE_SMOOTH);
+
+        rabbitLabel = new JLabel(new ImageIcon(rabbitImage));
+
+    } else {
+
+        // Fallback if image is not found
+        rabbitLabel = new JLabel("🐰");
+        rabbitLabel.setFont(ui(Font.PLAIN, 35));
+        rabbitLabel.setForeground(Color.WHITE);
+    }
+
+    rabbitLabel.setPreferredSize(new Dimension(50, 50));
+    rabbitLabel.setHorizontalAlignment(SwingConstants.CENTER);
+
+    // HEADER TEXT
+    JPanel headerText = new JPanel();
+    headerText.setOpaque(false);
+    headerText.setLayout(new BoxLayout(headerText, BoxLayout.Y_AXIS));
+
+    JLabel title = lbl(
+            "Billing Buddy",
+            ui(Font.BOLD, 19),
+            Color.WHITE
+    );
+
+    JLabel status = lbl(
+            "●  Online Assistant",
+            ui(Font.PLAIN, 11),
+            new Color(105, 220, 185)
+    );
+
+    headerText.add(title);
+    headerText.add(Box.createVerticalStrut(5));
+    headerText.add(status);
+
+    // CLOSE BUTTON
+    JButton close = new JButton("×");
+    close.setFont(ui(Font.BOLD, 24));
+    close.setForeground(Color.WHITE);
+    close.setBackground(NAVY);
+    close.setOpaque(true);
+    close.setContentAreaFilled(true);
+    close.setBorderPainted(false);
+    close.setFocusPainted(false);
+    close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+    close.addActionListener(e -> chatDialog.dispose());
+
+    // HEADER LAYOUT
+    header.add(rabbitLabel, BorderLayout.WEST);
+    header.add(headerText, BorderLayout.CENTER);
+    header.add(close, BorderLayout.EAST);
+
+    // ================= CHAT AREA =================
+    JTextArea chatArea = new JTextArea();
+    chatArea.setEditable(false);
+    chatArea.setLineWrap(true);
+    chatArea.setWrapStyleWord(true);
+    chatArea.setFont(ui(Font.PLAIN, 13));
+    chatArea.setForeground(TEXT);
+    chatArea.setBackground(new Color(247, 249, 252));
+    chatArea.setBorder(new EmptyBorder(15, 15, 15, 15));
+
+    JScrollPane chatScroll = new JScrollPane(chatArea);
+    chatScroll.setBorder(null);
+    chatScroll.getVerticalScrollBar().setUnitIncrement(18);
+
+    // ================= INPUT AREA =================
+    JPanel inputPanel = new JPanel(new BorderLayout(8, 0));
+    inputPanel.setBackground(Color.WHITE);
+    inputPanel.setBorder(new EmptyBorder(12, 12, 12, 12));
+
+    JTextField messageField = new JTextField();
+    messageField.setFont(ui(Font.PLAIN, 13));
+
+    messageField.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(LINE, 1),
+            new EmptyBorder(11, 10, 11, 10)
+    ));
+
+    messageField.setToolTipText("Type your message here...");
+
+    JButton sendButton = new JButton("Send");
+    sendButton.setFont(ui(Font.BOLD, 12));
+    sendButton.setForeground(Color.WHITE);
+    sendButton.setBackground(TEAL);
+    sendButton.setOpaque(true);
+    sendButton.setContentAreaFilled(true);
+    sendButton.setFocusPainted(false);
+    sendButton.setBorderPainted(false);
+    sendButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    sendButton.setBorder(new EmptyBorder(11, 18, 11, 18));
+
+    // Prevent gray pressed effect
+    sendButton.setUI(new javax.swing.plaf.basic.BasicButtonUI() {
+        @Override
+        protected void paintButtonPressed(Graphics g, AbstractButton b) {
+            // Keep original teal color
+        }
+    });
+
+    inputPanel.add(messageField, BorderLayout.CENTER);
+    inputPanel.add(sendButton, BorderLayout.EAST);
+
+    // ================= MAIN CONTENT =================
+    JPanel center = new JPanel(new BorderLayout());
+    center.add(chatScroll, BorderLayout.CENTER);
+    center.add(inputPanel, BorderLayout.SOUTH);
+
+    chatDialog.add(header, BorderLayout.NORTH);
+    chatDialog.add(center, BorderLayout.CENTER);
+
+    // ================= INITIAL MESSAGE =================
+    appendBuddyMessage(chatArea,
+            "Hello " + user.fullName() + "! 👋\n\n"
+            + "I'm Buddy, your Billing Buddy assistant.\n\n"
+            + "You can ask me:\n"
+            + "• Today's sales\n"
+            + "• Weekly sales\n"
+            + "• Monthly sales\n"
+            + "• Today's purchases\n"
+            + "• Low stock products\n"
+            + "• Top selling products\n"
+            + "• Active products\n\n"
+            + "How can I help you today?");
+
+    // ================= SEND MESSAGE =================
+    Runnable sendMessage = () -> {
+
+        String question = messageField.getText().trim();
+
+        if (question.isEmpty()) {
+            return;
+        }
+
+        appendUserMessage(chatArea, question);
+
+        messageField.setText("");
+
+        String answer = getBuddyResponse(question);
+
+        appendBuddyMessage(chatArea, answer);
+    };
+
+    sendButton.addActionListener(e -> sendMessage.run());
+
+    messageField.addActionListener(e -> sendMessage.run());
+
+    // ESC TO CLOSE
+    chatDialog.getRootPane().registerKeyboardAction(
+            e -> chatDialog.dispose(),
+            KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+            JComponent.WHEN_IN_FOCUSED_WINDOW
+    );
+
+    chatDialog.setLocationRelativeTo(this);
+    chatDialog.setVisible(true);
+
+    messageField.requestFocusInWindow();
+}
+
+
+    // =====================================================================
+    // CHAT MESSAGE DESIGN
+    // =====================================================================
+
+    private void appendUserMessage(JTextArea area, String message) {
+
+        area.append("\n\nYOU:\n");
+        area.append(message);
+        area.append("\n");
+        area.setCaretPosition(area.getDocument().getLength());
+    }
+
+    private void appendBuddyMessage(JTextArea area, String message) {
+
+        area.append("\n\nBUDDY:\n");
+        area.append(message);
+        area.append("\n");
+        area.setCaretPosition(area.getDocument().getLength());
+    }
+
+    // =====================================================================
+    // BUDDY RESPONSE ENGINE
+    // =====================================================================
+
+    private String getBuddyResponse(String question) {
+
+        String q = question.toLowerCase(Locale.ROOT).trim();
+
+        if (q.matches(".*\\b(hi|hello|hey|vanakkam)\\b.*")) {
+            return "Hello buddy! 😊\n\n"
+                    + "Welcome to Billing Buddy!\n"
+                    + "What business information do you need?";
+        }
+
+        if (q.contains("help") || q.contains("what can you do")) {
+            return "I'm here to help you with your shop operations.\n\n"
+                    + "Try these questions:\n"
+                    + "1. Today's sales\n"
+                    + "2. Weekly sales\n"
+                    + "3. Monthly sales\n"
+                    + "4. Today's purchases\n"
+                    + "5. Low stock products\n"
+                    + "6. Top selling products\n"
+                    + "7. Active products";
+        }
+
+        if (!can(Permission.DASHBOARD_FIGURES)) {
+            return "Sorry buddy! 🔒\n\n"
+                    + "Your account does not have permission to view dashboard business figures.\n"
+                    + "Please contact your administrator.";
+        }
+
+        DashboardStatsDao.Snapshot s = lastSnapshot;
+
+        if (s == null) {
+            try {
+                s = new DashboardStatsDao().load(LocalDate.now());
+                lastSnapshot = s;
+            } catch (Exception ex) {
+                return "Sorry buddy! I couldn't load the dashboard data.\n\n"
+                        + ex.getMessage();
+            }
+        }
+
+        // TODAY'S SALES
+        if (q.contains("today") && q.contains("sale")) {
+
+            return "📊 TODAY'S SALES\n\n"
+                    + "Date: " + LocalDate.now() + "\n"
+                    + "Total Sales: " + money(s.today().sales()) + "\n"
+                    + "Bills Generated: " + s.today().billCount() + "\n\n"
+                    + "Keep growing your business! 🚀";
+        }
+
+        // WEEKLY SALES
+        if ((q.contains("week") || q.contains("weekly"))
+                && q.contains("sale")) {
+
+            return "📊 THIS WEEK'S SALES\n\n"
+                    + "Total Sales: " + money(s.week().sales()) + "\n"
+                    + "Bills Generated: " + s.week().billCount() + "\n"
+                    + "Period: Monday to Today\n\n"
+                    + "You can open the weekly sales card for invoice details.";
+        }
+
+        // MONTHLY SALES
+        if ((q.contains("month") || q.contains("monthly"))
+                && q.contains("sale")) {
+
+            return "📊 THIS MONTH'S SALES\n\n"
+                    + "Total Sales: " + money(s.month().sales()) + "\n"
+                    + "Bills Generated: " + s.month().billCount() + "\n"
+                    + "Period: " + LocalDate.now().withDayOfMonth(1)
+                    + " to " + LocalDate.now() + "\n\n"
+                    + "Great work buddy! 💪";
+        }
+
+        // TODAY'S PURCHASES
+        if (q.contains("purchase")) {
+
+            return "🛒 TODAY'S PURCHASES\n\n"
+                    + "Purchase Amount: " + money(s.purchaseToday()) + "\n"
+                    + "Date: " + LocalDate.now() + "\n\n"
+                    + "For supplier-wise and item-wise details, "
+                    + "open Purchases > Purchase Management.";
+        }
+
+        // LOW STOCK
+        if (q.contains("low stock")
+                || q.contains("minimum stock")
+                || q.contains("stock alert")) {
+
+            StringBuilder result = new StringBuilder();
+
+            result.append("⚠️ LOW STOCK ALERTS\n\n");
+            result.append("Total Low Stock Products: ")
+                    .append(s.inventory().lowStockCount())
+                    .append("\n\n");
+
+            if (s.lowStock().isEmpty()) {
+                result.append("Great! All products are above their minimum stock level. ✅");
+            } else {
+
+                int count = 0;
+
+                for (DashboardStatsDao.LowStockRow row : s.lowStock()) {
+
+                    if (count >= 10) {
+                        result.append("\nMore products are available in the dashboard.");
+                        break;
+                    }
+
+                    result.append("• ")
+                            .append(row.productName())
+                            .append("\n  Available: ")
+                            .append(row.stock().stripTrailingZeros().toPlainString())
+                            .append(" ")
+                            .append(row.unit())
+                            .append("\n  Minimum: ")
+                            .append(row.minimumStock().stripTrailingZeros().toPlainString())
+                            .append(" ")
+                            .append(row.unit())
+                            .append("\n\n");
+
+                    count++;
+                }
+            }
+
+            return result.toString();
+        }
+
+        // TOP SELLING PRODUCTS
+        if (q.contains("top product")
+                || q.contains("best selling")
+                || q.contains("top selling")) {
+
+            StringBuilder result = new StringBuilder();
+
+            result.append("🏆 TOP SELLING PRODUCTS\n\n");
+
+            if (s.topProducts().isEmpty()) {
+                result.append("No product sales recorded this month.");
+            } else {
+
+                int rank = 1;
+
+                for (DashboardStatsDao.TopProduct row : s.topProducts()) {
+
+                    if (rank > 10) break;
+
+                    result.append(rank++)
+                            .append(". ")
+                            .append(row.productName())
+                            .append("\n   Quantity: ")
+                            .append(row.quantity().stripTrailingZeros().toPlainString())
+                            .append("\n   Sales: ")
+                            .append(money(row.sales()))
+                            .append("\n\n");
+                }
+            }
+
+            return result.toString();
+        }
+
+        // ACTIVE PRODUCTS
+        if (q.contains("active product")
+                || q.contains("total product")
+                || q.contains("product count")) {
+
+            return "📦 PRODUCT SUMMARY\n\n"
+                    + "Active Products: " + s.inventory().productCount() + "\n"
+                    + "Out of Stock: " + s.inventory().outOfStockCount() + "\n"
+                    + "Low Stock: " + s.inventory().lowStockCount() + "\n\n"
+                    + "Use Inventory > Products to manage your products.";
+        }
+
+        // OUT OF STOCK
+        if (q.contains("out of stock")
+                || q.contains("no stock")
+                || q.contains("stock empty")) {
+
+            StringBuilder result = new StringBuilder();
+
+            result.append("🚨 OUT OF STOCK SUMMARY\n\n");
+            result.append("Out of Stock Products: ")
+                    .append(s.inventory().outOfStockCount())
+                    .append("\n\n");
+
+            int count = 0;
+
+            for (DashboardStatsDao.LowStockRow row : s.lowStock()) {
+
+                if (row.stock().compareTo(BigDecimal.ZERO) <= 0) {
+
+                    result.append("• ")
+                            .append(row.productName())
+                            .append("\n");
+
+                    count++;
+                }
+            }
+
+            if (count == 0) {
+                result.append("No out-of-stock products in the low-stock list.");
+            }
+
+            return result.toString();
+        }
+
+        // GENERAL SALES
+        if (q.contains("sales") || q.contains("sale")) {
+
+            return "📊 SALES SUMMARY\n\n"
+                    + "Today's Sales: " + money(s.today().sales()) + "\n"
+                    + "Weekly Sales: " + money(s.week().sales()) + "\n"
+                    + "Monthly Sales: " + money(s.month().sales()) + "\n\n"
+                    + "Ask me for a specific period to see more details.";
+        }
+
+        return "Sorry buddy! 😊\n\n"
+                + "I couldn't understand that question.\n\n"
+                + "Try asking:\n"
+                + "• Today's sales evlo?\n"
+                + "• Weekly sales\n"
+                + "• Monthly sales\n"
+                + "• Low stock products\n"
+                + "• Today's purchases\n"
+                + "• Top selling products\n"
+                + "• Active products";
+    }
+
 
     // =====================================================================
     //  DETAIL VIEWS (opened when a widget is clicked)
@@ -1221,8 +2089,8 @@ public class DashboardFrame extends JFrame {
 
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         btns.setOpaque(false);
-        btns.add(close);
-        btns.add(export);
+                btns.add(close);
+        if (can(Permission.EXPORT_EXCEL)) btns.add(export);
 
         JPanel foot = new JPanel(new BorderLayout());
         foot.setBackground(Color.WHITE);
@@ -1305,6 +2173,12 @@ public class DashboardFrame extends JFrame {
 
     private void exportExcel(Component parent, String title, String subtitle, String[] heads,
                              List<Object[]> rows, int[] sumCols) {
+        
+                if (!can(Permission.EXPORT_EXCEL)) {
+            JOptionPane.showMessageDialog(parent, "You do not have permission to export to Excel.",
+                    "Access denied", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
 
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("Save Excel report");
@@ -1361,7 +2235,7 @@ public class DashboardFrame extends JFrame {
     }
 
     /** Minimal dependency-free .xlsx writer (a zip of XML parts). */
-    private static final class XlsxWriter {
+     static final class XlsxWriter {
 
         private static final String CONTENT_TYPES = """
                 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1566,16 +2440,68 @@ public class DashboardFrame extends JFrame {
     //  NAVIGATION
     // =====================================================================
 
-    private boolean requireAdmin(String what) {
-        if (user.isAdmin()) return true;
+      // =====================================================================
+    //  NAVIGATION  (every module checks the user's permission before it opens)
+    // =====================================================================
+
+    private boolean require(Permission p, String what) {
+        if (user.can(p)) return true;
         JOptionPane.showMessageDialog(this,
-                "You do not have permission to access " + what + ".",
+                "You do not have permission to access " + what + ".\nAsk your administrator to give you access.",
                 "Access denied", JOptionPane.WARNING_MESSAGE);
         return false;
     }
 
+    private boolean requireAdmin(String what) {
+        if (user.isAdmin()) return true;
+        JOptionPane.showMessageDialog(this,
+                "Only an administrator can access " + what + ".",
+                "Access denied", JOptionPane.WARNING_MESSAGE);
+        return false;
+    }
+
+    private void openProducts() {
+        if (!require(Permission.PRODUCTS, "Products")) return;
+        new ProductFrame().setVisible(true);
+    }
+
+    private void openMasters() {
+        if (!require(Permission.INVENTORY_MASTERS, "Inventory Masters")) return;
+        new MasterManagementFrame().setVisible(true);
+    }
+
+    private void openPurchases() {
+        if (!require(Permission.PURCHASES, "Purchases")) return;
+        new PurchaseManagementFrame().setVisible(true);
+    }
+
+    private void openSuppliers() {
+        if (!require(Permission.SUPPLIERS, "Supplier Management")) return;
+        new SupplierFrame().setVisible(true);
+    }
+
+    private void openLedgers() {
+        if (!require(Permission.LEDGERS, "Ledger Creation")) return;
+        new LedgerFrame().setVisible(true);
+    }
+
+    private void openCustomers() {
+        if (!require(Permission.CUSTOMERS, "Customer Management")) return;
+        new CustomerFrame().setVisible(true);
+    }
+
+    private void openCustomerAccounts() {
+        if (!require(Permission.ACCOUNTS_VIEW, "Customer Accounts")) return;
+        AccountsSection.showAll(this, this::refreshDashboard, false);
+    }
+
+    private void openUsers() {
+        if (!requireAdmin("User Management")) return;
+        new UserManagementFrame().setVisible(true);
+    }
+
     private void openInvoiceReports() {
-        if (!requireAdmin("Invoice Reports")) return;
+        if (!require(Permission.INVOICE_REPORTS, "Invoice Reports")) return;
         InvoiceReportFrame frame = new InvoiceReportFrame();
         frame.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         frame.setLocationRelativeTo(this);
@@ -1583,20 +2509,21 @@ public class DashboardFrame extends JFrame {
     }
 
     private void openReports() {
-        if (!requireAdmin("Reports & Analytics")) return;
+        if (!require(Permission.REPORTS, "Reports & Analytics")) return;
         ReportsDashboardFrame frame = new ReportsDashboardFrame();
         frame.setLocationRelativeTo(this);
         frame.setVisible(true);
     }
 
     private void openShopSettings() {
-        if (!requireAdmin("Shop Settings")) return;
+        if (!require(Permission.SHOP_SETTINGS, "Shop Settings")) return;
         ShopSettingsFrame frame = new ShopSettingsFrame();
         frame.setLocationRelativeTo(this);
         frame.setVisible(true);
     }
 
     private void openDeliveryChallan() {
+        if (!require(Permission.DELIVERY_CHALLAN, "Delivery Challan")) return;
         DeliveryChallanFrame frame = new DeliveryChallanFrame();
         frame.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         frame.setLocationRelativeTo(this);
@@ -1604,7 +2531,7 @@ public class DashboardFrame extends JFrame {
     }
 
     private void openDeliveryChallanRegister() {
-        if (!requireAdmin("DC Register")) return;
+        if (!require(Permission.DC_REGISTER, "DC Register")) return;
         DeliveryChallanRegisterFrame frame = new DeliveryChallanRegisterFrame();
         frame.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         frame.setLocationRelativeTo(this);
@@ -1612,6 +2539,7 @@ public class DashboardFrame extends JFrame {
     }
 
     private void openBilling() {
+        if (!require(Permission.SALES_BILLING, "Sales Billing")) return;
         setVisible(false);
         BillingFrame frame = new BillingFrame();
         frame.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
