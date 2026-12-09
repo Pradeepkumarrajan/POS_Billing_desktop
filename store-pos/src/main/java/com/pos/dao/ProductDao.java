@@ -15,6 +15,16 @@ public class ProductDao {
 
     private static final String COLS =
             "id,name,barcode,sale_price,tax_percent,stock,unit";
+    
+    
+public record StockAlert(
+        String productName,
+        String barcode,
+        BigDecimal stock,
+        BigDecimal minStock,
+        String unit
+) {}
+
 
     private Product map(ResultSet rs) throws SQLException {
 
@@ -170,4 +180,107 @@ public class ProductDao {
             ps.executeUpdate();
         }
     }
+    
+    // =====================================================
+    // LOW STOCK PRODUCTS
+    // =====================================================
+
+    public List<StockAlert> lowStockProducts() {
+
+        String sql = """
+            SELECT name, barcode,
+                   CAST(COALESCE(stock, '0') AS NUMERIC) AS current_stock,
+                   CAST(COALESCE(min_stock, '0') AS NUMERIC) AS minimum_stock,
+                   COALESCE(unit, 'PCS') AS unit
+            FROM product
+            WHERE active = 1
+              AND CAST(COALESCE(min_stock, '0') AS NUMERIC) > 0
+              AND CAST(COALESCE(stock, '0') AS NUMERIC) > 0
+              AND CAST(COALESCE(stock, '0') AS NUMERIC)
+                    <= CAST(COALESCE(min_stock, '0') AS NUMERIC)
+            ORDER BY current_stock ASC, name
+        """;
+
+        return getStockAlerts(sql);
+    }
+
+    // =====================================================
+    // OUT OF STOCK PRODUCTS
+    // =====================================================
+
+    public List<StockAlert> outOfStockProducts() {
+
+        String sql = """
+            SELECT name, barcode,
+                   CAST(COALESCE(stock, '0') AS NUMERIC) AS current_stock,
+                   CAST(COALESCE(min_stock, '0') AS NUMERIC) AS minimum_stock,
+                   COALESCE(unit, 'PCS') AS unit
+            FROM product
+            WHERE active = 1
+              AND CAST(COALESCE(stock, '0') AS NUMERIC) <= 0
+            ORDER BY name
+        """;
+
+        return getStockAlerts(sql);
+    }
+
+    // =====================================================
+    // ALL STOCK ALERTS
+    // =====================================================
+
+    public List<StockAlert> allStockAlerts() {
+
+        String sql = """
+            SELECT name, barcode,
+                   CAST(COALESCE(stock, '0') AS NUMERIC) AS current_stock,
+                   CAST(COALESCE(min_stock, '0') AS NUMERIC) AS minimum_stock,
+                   COALESCE(unit, 'PCS') AS unit
+            FROM product
+            WHERE active = 1
+              AND (
+                    CAST(COALESCE(stock, '0') AS NUMERIC) <= 0
+                    OR (
+                        CAST(COALESCE(min_stock, '0') AS NUMERIC) > 0
+                        AND CAST(COALESCE(stock, '0') AS NUMERIC)
+                            <= CAST(COALESCE(min_stock, '0') AS NUMERIC)
+                    )
+              )
+            ORDER BY current_stock ASC, name
+        """;
+
+        return getStockAlerts(sql);
+    }
+
+    // =====================================================
+    // COMMON STOCK ALERT QUERY
+    // =====================================================
+
+    private List<StockAlert> getStockAlerts(String sql) {
+
+        List<StockAlert> list = new ArrayList<>();
+
+        try (Connection c = Database.get();
+             PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+
+                list.add(new StockAlert(
+                        rs.getString("name"),
+                        rs.getString("barcode"),
+                        new BigDecimal(rs.getString("current_stock")),
+                        new BigDecimal(rs.getString("minimum_stock")),
+                        rs.getString("unit")
+                ));
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException(
+                    "Stock alert query failed", e
+            );
+        }
+
+        return list;
+    }
+
 }

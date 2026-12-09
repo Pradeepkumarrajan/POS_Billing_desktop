@@ -41,6 +41,7 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.swing.plaf.basic.BasicButtonUI;
+import com.pos.dao.BuddyEngine;
 
 public class DashboardFrame extends JFrame {
 
@@ -57,6 +58,7 @@ public class DashboardFrame extends JFrame {
     private DashboardStatsDao.Snapshot lastSnapshot;
     
     private JDialog chatDialog;
+    private final BuddyEngine buddyEngine = new BuddyEngine();
 
     public DashboardFrame() {
        super("Billing Buddy | Dashboard");
@@ -1647,6 +1649,13 @@ private void openBuddyChat() {
     private String getBuddyResponse(String question) {
 
         String q = question.toLowerCase(Locale.ROOT).trim();
+        
+        // NEW SMART BUDDY ENGINE
+String smartAnswer = buddyEngine.answer(question, user);
+
+if (smartAnswer != null) {
+    return smartAnswer;
+}
 
         if (q.matches(".*\\b(hi|hello|hey|vanakkam)\\b.*")) {
             return "Hello buddy! 😊\n\n"

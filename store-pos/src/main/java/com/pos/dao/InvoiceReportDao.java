@@ -77,6 +77,108 @@ public class InvoiceReportDao {
         }
         return rows;
     }
+    
+    
+public InvoiceRow findByInvoiceNo(String invoiceNo) {
+
+    if (invoiceNo == null || invoiceNo.isBlank()) {
+        return null;
+    }
+
+    String sql = """
+        SELECT b.id, b.bill_no, b.created_at, COALESCE(b.cashier,''),
+               COALESCE(b.subtotal,'0'),
+               COALESCE(b.discount,'0'),
+               COALESCE(b.tax_total,'0'),
+               COALESCE(b.grand_total,'0'),
+
+               COALESCE((
+                   SELECT SUM(CAST(p.amount AS NUMERIC))
+                   FROM payment p
+                   WHERE p.bill_id = b.id
+               ),0),
+
+               COALESCE((
+                   SELECT GROUP_CONCAT(DISTINCT p.mode)
+                   FROM payment p
+                   WHERE p.bill_id = b.id
+               ),''),
+
+               COALESCE((
+                   SELECT l.name
+                   FROM acct_bill_customer bc
+                   JOIN ledger_master l ON l.id = bc.customer_id
+                   WHERE bc.bill_id = b.id
+               ),''),
+
+               COALESCE((
+                   SELECT COALESCE(l.phone,'')
+                   FROM acct_bill_customer bc
+                   JOIN ledger_master l ON l.id = bc.customer_id
+                   WHERE bc.bill_id = b.id
+               ),''),
+
+               COALESCE((
+                   SELECT COUNT(*)
+                   FROM bill_item bi
+                   WHERE bi.bill_id = b.id
+               ),0)
+
+        FROM bill b
+        WHERE LOWER(TRIM(b.bill_no)) = LOWER(TRIM(?))
+        LIMIT 1
+        """;
+
+    try (Connection c = Database.get();
+         PreparedStatement ps = c.prepareStatement(sql)) {
+
+        ps.setString(1, invoiceNo.trim());
+
+        try (ResultSet rs = ps.executeQuery()) {
+
+            if (!rs.next()) {
+                return null;
+            }
+
+            BigDecimal total = decimal(rs.getString(8));
+            BigDecimal paid = decimal(rs.getString(9));
+
+            BigDecimal balance =
+                    total.subtract(paid).max(BigDecimal.ZERO);
+
+            String status =
+                    balance.compareTo(BigDecimal.ZERO) == 0
+                            ? "PAID"
+                            : paid.compareTo(BigDecimal.ZERO) > 0
+                                ? "PARTIAL"
+                                : "UNPAID";
+
+            return new InvoiceRow(
+                    rs.getString(1),
+                    rs.getString(2),
+                    rs.getLong(3),
+                    rs.getString(4),
+                    decimal(rs.getString(5)),
+                    decimal(rs.getString(6)),
+                    decimal(rs.getString(7)),
+                    total,
+                    paid,
+                    balance,
+                    rs.getString(10),
+                    status,
+                    rs.getString(11),
+                    rs.getString(12),
+                    rs.getInt(13)
+            );
+        }
+
+    } catch (SQLException e) {
+        throw new RuntimeException(
+                "Invoice lookup failed", e
+        );
+    }
+}
+
 
     public Summary summarize(List<InvoiceRow> rows) {
         BigDecimal sales = BigDecimal.ZERO, paid = BigDecimal.ZERO, balance = BigDecimal.ZERO;

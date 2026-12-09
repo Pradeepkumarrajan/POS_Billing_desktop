@@ -706,6 +706,7 @@ public final class Database {
                 CREATE TABLE IF NOT EXISTS shop_profile (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     shop_name TEXT NOT NULL DEFAULT '',
+                    
                     address_line1 TEXT DEFAULT '',
                     address_line2 TEXT DEFAULT '',
                     city TEXT DEFAULT '',
