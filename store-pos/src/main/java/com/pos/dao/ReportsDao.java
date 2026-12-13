@@ -12,7 +12,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Read-only reporting queries for the existing SmartPOS SQLite schema. */
+/** Read-only reporting queries for the SmartPOS MySQL schema. */
 public class ReportsDao {
 
     public enum ReportType {
@@ -57,13 +57,13 @@ public class ReportsDao {
 
     private ReportData dailySales(Range r) {
         String sql = """
-            SELECT date(b.created_at / 1000, 'unixepoch', 'localtime') AS sales_date,
+            SELECT DATE(FROM_UNIXTIME(b.created_at / 1000)) AS sales_date,
                    COUNT(*) AS bills,
-                   SUM(CAST(COALESCE(b.subtotal,'0') AS NUMERIC)),
-                   SUM(CAST(COALESCE(b.discount,'0') AS NUMERIC)),
-                   SUM(CAST(COALESCE(b.tax_total,'0') AS NUMERIC)),
-                   SUM(CAST(COALESCE(b.grand_total,'0') AS NUMERIC)),
-                   SUM(COALESCE((SELECT SUM(CAST(p.amount AS NUMERIC))
+                   SUM(CAST(COALESCE(b.subtotal,'0') AS DECIMAL(18,2))),
+                   SUM(CAST(COALESCE(b.discount,'0') AS DECIMAL(18,2))),
+                   SUM(CAST(COALESCE(b.tax_total,'0') AS DECIMAL(18,2))),
+                   SUM(CAST(COALESCE(b.grand_total,'0') AS DECIMAL(18,2))),
+                   SUM(COALESCE((SELECT SUM(CAST(p.amount AS DECIMAL(18,2)))
                                  FROM payment p WHERE p.bill_id=b.id),0))
             FROM bill b
             WHERE b.created_at BETWEEN ? AND ?
@@ -75,13 +75,13 @@ public class ReportsDao {
     private ReportData itemSales(Range r) {
         String sql = """
             SELECT bi.product_name,
-                   SUM(CAST(COALESCE(bi.qty,'0') AS NUMERIC)),
-                   SUM(CAST(COALESCE(bi.line_total,'0') AS NUMERIC)),
+                   SUM(CAST(COALESCE(bi.qty,'0') AS DECIMAL(18,3))),
+                   SUM(CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2))),
                    COUNT(DISTINCT b.id)
             FROM bill_item bi JOIN bill b ON b.id=bi.bill_id
             WHERE b.created_at BETWEEN ? AND ?
             GROUP BY bi.product_id, bi.product_name
-            ORDER BY SUM(CAST(COALESCE(bi.line_total,'0') AS NUMERIC)) DESC
+            ORDER BY SUM(CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2))) DESC
             """;
         return query(sql, r, new String[]{"Product", "Qty Sold", "Sales Value", "Bills"}, 2, 1);
     }
@@ -89,23 +89,23 @@ public class ReportsDao {
     private ReportData paymentModes(Range r) {
         String sql = """
             SELECT COALESCE(p.mode,'UNKNOWN'), COUNT(*),
-                   COUNT(DISTINCT p.bill_id), SUM(CAST(COALESCE(p.amount,'0') AS NUMERIC))
+                   COUNT(DISTINCT p.bill_id), SUM(CAST(COALESCE(p.amount,'0') AS DECIMAL(18,2)))
             FROM payment p JOIN bill b ON b.id=p.bill_id
             WHERE b.created_at BETWEEN ? AND ?
-            GROUP BY p.mode ORDER BY SUM(CAST(COALESCE(p.amount,'0') AS NUMERIC)) DESC
+            GROUP BY p.mode ORDER BY SUM(CAST(COALESCE(p.amount,'0') AS DECIMAL(18,2))) DESC
             """;
         return query(sql, r, new String[]{"Payment Mode", "Entries", "Bills", "Collected"}, 3, 2);
     }
 
     private ReportData gstSummary(Range r) {
         String sql = """
-            SELECT date(created_at / 1000, 'unixepoch', 'localtime'), COUNT(*),
-                   SUM(CAST(COALESCE(subtotal,'0') AS NUMERIC)),
-                   SUM(CAST(COALESCE(tax_total,'0') AS NUMERIC)),
-                   SUM(CAST(COALESCE(grand_total,'0') AS NUMERIC))
+            SELECT DATE(FROM_UNIXTIME(created_at / 1000)), COUNT(*),
+                   SUM(CAST(COALESCE(subtotal,'0') AS DECIMAL(18,2))),
+                   SUM(CAST(COALESCE(tax_total,'0') AS DECIMAL(18,2))),
+                   SUM(CAST(COALESCE(grand_total,'0') AS DECIMAL(18,2)))
             FROM bill WHERE created_at BETWEEN ? AND ?
-            GROUP BY date(created_at / 1000, 'unixepoch', 'localtime')
-            ORDER BY date(created_at / 1000, 'unixepoch', 'localtime') DESC
+            GROUP BY DATE(FROM_UNIXTIME(created_at / 1000))
+            ORDER BY DATE(FROM_UNIXTIME(created_at / 1000)) DESC
             """;
         return query(sql, r, new String[]{"Date", "Bills", "Taxable Subtotal", "GST Collected", "Invoice Total"}, 3, 4);
     }
@@ -114,7 +114,7 @@ public class ReportsDao {
         String sql = """
             SELECT gr.grn_no, COALESCE(s.name,''), gr.supplier_invoice_no,
                    gr.supplier_invoice_date, gr.received_by,
-                   CAST(COALESCE(gr.total,'0') AS NUMERIC), gr.received_at
+                   CAST(COALESCE(gr.total,'0') AS DECIMAL(18,2)), gr.received_at
             FROM goods_receipt gr
             LEFT JOIN supplier s ON s.id=gr.supplier_id
             WHERE gr.received_at BETWEEN ? AND ?
@@ -126,7 +126,7 @@ public class ReportsDao {
     private ReportData stockMovement(Range r) {
         String sql = """
             SELECT COALESCE(pr.name, sm.product_id), sm.type,
-                   COUNT(*), SUM(CAST(COALESCE(sm.qty,'0') AS NUMERIC)),
+                   COUNT(*), SUM(CAST(COALESCE(sm.qty,'0') AS DECIMAL(18,3))),
                    MAX(sm.created_at)
             FROM stock_movement sm
             LEFT JOIN product pr ON pr.id=sm.product_id
@@ -140,7 +140,7 @@ public class ReportsDao {
     private ReportData dcSummary(Range r) {
         String sql = """
             SELECT status, COUNT(*),
-                   SUM(CAST(COALESCE(grand_total,'0') AS NUMERIC)),
+                   SUM(CAST(COALESCE(grand_total,'0') AS DECIMAL(18,2))),
                    SUM(CASE WHEN UPPER(status)='INVOICED' THEN 1 ELSE 0 END)
             FROM delivery_challan
             WHERE created_at BETWEEN ? AND ?

@@ -92,7 +92,7 @@ public class HeldBillDao {
                 List<BillItem> items = new ArrayList<>();
                 List<String> missing = new ArrayList<>();
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT product_id, qty, discount FROM held_bill_item WHERE held_id = ? ORDER BY rowid")) {
+                        "SELECT product_id, qty, discount FROM held_bill_item WHERE held_id = ? ORDER BY seq")) {
                     ps.setString(1, heldId);
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {

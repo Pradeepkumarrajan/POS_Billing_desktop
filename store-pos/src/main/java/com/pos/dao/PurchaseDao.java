@@ -76,7 +76,7 @@ public class PurchaseDao {
     public List<ReceiptLine> linesForReceipt(String orderId) throws SQLException {
         List<ReceiptLine> out = new ArrayList<>();
         String sql = "SELECT id,product_id,product_name,qty,received_qty,unit_cost " +
-                     "FROM purchase_order_item WHERE purchase_order_id=? ORDER BY rowid";
+                     "FROM purchase_order_item WHERE purchase_order_id=? ORDER BY seq";
         try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, orderId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -115,7 +115,7 @@ public class PurchaseDao {
 
                 Map<String, ReceiptLine> poLines = new LinkedHashMap<>();
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT id,product_id,product_name,qty,received_qty,unit_cost FROM purchase_order_item WHERE purchase_order_id=?")) {
+                        "SELECT id,product_id,product_name,qty,received_qty,unit_cost FROM purchase_order_item WHERE purchase_order_id=? ORDER BY seq")) {
                     ps.setString(1, orderId);
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) poLines.put(rs.getString(1), new ReceiptLine(rs.getString(1), rs.getString(2),
@@ -223,7 +223,7 @@ public class PurchaseDao {
 
     public List<GrnItem> receiptItems(String grnId) {
         List<GrnItem> out = new ArrayList<>();
-        String sql = "SELECT product_name,received_qty,unit_cost,line_total FROM goods_receipt_item WHERE goods_receipt_id=? ORDER BY rowid";
+        String sql = "SELECT product_name,received_qty,unit_cost,line_total FROM goods_receipt_item WHERE goods_receipt_id=? ORDER BY seq";
         try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, grnId);
             try (ResultSet rs = ps.executeQuery()) {

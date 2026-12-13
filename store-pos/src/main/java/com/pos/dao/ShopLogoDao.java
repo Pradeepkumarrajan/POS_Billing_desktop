@@ -33,9 +33,9 @@ public class ShopLogoDao {
             if (ready) return;
             try (Connection c = Database.get(); Statement s = c.createStatement()) {
                 s.execute("CREATE TABLE IF NOT EXISTS shop_logo("
-                        + "id INTEGER PRIMARY KEY, image BLOB NOT NULL, "
-                        + "on_invoice INTEGER NOT NULL DEFAULT 1, on_receipt INTEGER NOT NULL DEFAULT 1, "
-                        + "updated_at INTEGER NOT NULL)");
+                        + "id INT NOT NULL PRIMARY KEY, image LONGBLOB NOT NULL, "
+                        + "on_invoice TINYINT NOT NULL DEFAULT 1, on_receipt TINYINT NOT NULL DEFAULT 1, "
+                        + "updated_at BIGINT NOT NULL)" + Database.TABLE_OPTS);
                 ready = true;
             } catch (SQLException e) {
                 throw new RuntimeException("Could not prepare the logo table", e);
@@ -69,8 +69,8 @@ public class ShopLogoDao {
             throw new RuntimeException("Could not read the logo image", e);
         }
         String sql = "INSERT INTO shop_logo(id,image,on_invoice,on_receipt,updated_at) VALUES(1,?,?,?,?) "
-                + "ON CONFLICT(id) DO UPDATE SET image=excluded.image, on_invoice=excluded.on_invoice, "
-                + "on_receipt=excluded.on_receipt, updated_at=excluded.updated_at";
+                + "ON DUPLICATE KEY UPDATE image=VALUES(image), on_invoice=VALUES(on_invoice), "
+                + "on_receipt=VALUES(on_receipt), updated_at=VALUES(updated_at)";
         try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setBytes(1, png);
             ps.setInt(2, onInvoice ? 1 : 0);

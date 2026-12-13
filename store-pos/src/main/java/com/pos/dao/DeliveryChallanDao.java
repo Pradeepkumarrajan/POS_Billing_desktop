@@ -105,7 +105,7 @@ public class DeliveryChallanDao {
                 }
 
                 long now = System.currentTimeMillis();
-                String itemsSql = "SELECT product_id, product_name, qty FROM delivery_challan_item WHERE dc_id = ?";
+                String itemsSql = "SELECT product_id, product_name, qty FROM delivery_challan_item WHERE dc_id = ? ORDER BY seq";
                 try (PreparedStatement items = c.prepareStatement(itemsSql);
                      PreparedStatement stockQuery = c.prepareStatement("SELECT stock FROM product WHERE id = ?");
                      PreparedStatement stockUpdate = c.prepareStatement("UPDATE product SET stock = ?, updated_at = ? WHERE id = ?");
@@ -187,7 +187,7 @@ public class DeliveryChallanDao {
 
                 long now = System.currentTimeMillis();
                 if ("DISPATCHED".equalsIgnoreCase(status)) {
-                    String sql = "SELECT product_id, product_name, qty FROM delivery_challan_item WHERE dc_id = ?";
+                    String sql = "SELECT product_id, product_name, qty FROM delivery_challan_item WHERE dc_id = ? ORDER BY seq";
                     try (PreparedStatement items = c.prepareStatement(sql);
                          PreparedStatement stockQuery = c.prepareStatement("SELECT stock FROM product WHERE id = ?");
                          PreparedStatement stockUpdate = c.prepareStatement("UPDATE product SET stock = ?, updated_at = ? WHERE id = ?");
@@ -257,7 +257,7 @@ public class DeliveryChallanDao {
         String st = status == null || status.isBlank() ? "ALL" : status.trim().toUpperCase();
         String sql = """
             SELECT d.id, d.dc_no, d.customer_name, COALESCE(d.customer_phone,''), d.status,
-                   d.created_at, COALESCE(SUM(CAST(i.qty AS NUMERIC) * CAST(i.rate AS NUMERIC)),0),
+                   d.created_at, COALESCE(SUM(CAST(i.qty AS DECIMAL(18,3)) * CAST(i.rate AS DECIMAL(18,2))),0),
                    COALESCE(b.bill_no,'')
             FROM delivery_challan d
             LEFT JOIN delivery_challan_item i ON i.dc_id = d.id
@@ -291,7 +291,7 @@ public class DeliveryChallanDao {
                         rs.getString(5), rs.getLong(6), totalForDc(c, dcId), rs.getString(7));
                 String address = rs.getString(8), notes = rs.getString(9);
                 List<DcLine> items = new java.util.ArrayList<>();
-                try (PreparedStatement ip = c.prepareStatement("SELECT product_id,product_name,qty,rate,COALESCE(tax_percent,'0') FROM delivery_challan_item WHERE dc_id=? ORDER BY rowid")) {
+                try (PreparedStatement ip = c.prepareStatement("SELECT product_id,product_name,qty,rate,COALESCE(tax_percent,'0') FROM delivery_challan_item WHERE dc_id=? ORDER BY seq")) {
                     ip.setString(1, dcId);
                     try (ResultSet ir = ip.executeQuery()) {
                         while (ir.next()) items.add(new DcLine(ir.getString(1), ir.getString(2),
@@ -304,7 +304,7 @@ public class DeliveryChallanDao {
     }
 
     private BigDecimal totalForDc(Connection c, String dcId) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(SUM(CAST(qty AS NUMERIC)*CAST(rate AS NUMERIC)),0) FROM delivery_challan_item WHERE dc_id=?")) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(SUM(CAST(qty AS DECIMAL(18,3))*CAST(rate AS DECIMAL(18,2))),0) FROM delivery_challan_item WHERE dc_id=?")) {
             ps.setString(1, dcId);
             try (ResultSet rs = ps.executeQuery()) { return rs.next() ? new BigDecimal(rs.getString(1)) : BigDecimal.ZERO; }
         }
@@ -331,13 +331,13 @@ public class DeliveryChallanDao {
                 String billId = UUID.randomUUID().toString();
                 long now = System.currentTimeMillis();
                 int next;
-                try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(CAST(SUBSTR(bill_no, 8) AS INTEGER)),0)+1 FROM bill WHERE bill_no LIKE 'BR1-C1-%'")) {
+                try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(CAST(SUBSTR(bill_no, 8) AS SIGNED)),0)+1 FROM bill WHERE bill_no LIKE 'BR1-C1-%'")) {
                     next = rs.next() ? rs.getInt(1) : 1;
                 }
                 String billNo = String.format("BR1-C1-%06d", next);
                 BigDecimal subtotal=BigDecimal.ZERO, taxTotal=BigDecimal.ZERO;
                 List<Object[]> itemRows = new java.util.ArrayList<>();
-                String itemSql = "SELECT product_id,product_name,qty,rate,COALESCE(tax_percent,'0') FROM delivery_challan_item WHERE dc_id=? ORDER BY rowid";
+                String itemSql = "SELECT product_id,product_name,qty,rate,COALESCE(tax_percent,'0') FROM delivery_challan_item WHERE dc_id=? ORDER BY seq";
                 try (PreparedStatement ps = c.prepareStatement(itemSql)) {
                     ps.setString(1, dcId);
                     try (ResultSet rs = ps.executeQuery()) {
@@ -395,7 +395,7 @@ public class DeliveryChallanDao {
     private String nextDocumentNumber(Connection c, String type, String prefix) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO document_sequence(document_type, last_number) VALUES (?, 1)
-                ON CONFLICT(document_type) DO UPDATE SET last_number = last_number + 1
+                ON DUPLICATE KEY UPDATE last_number = last_number + 1
                 """)) {
             ps.setString(1, type);
             ps.executeUpdate();

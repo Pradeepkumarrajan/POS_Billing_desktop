@@ -189,15 +189,15 @@ public record StockAlert(
 
         String sql = """
             SELECT name, barcode,
-                   CAST(COALESCE(stock, '0') AS NUMERIC) AS current_stock,
-                   CAST(COALESCE(min_stock, '0') AS NUMERIC) AS minimum_stock,
+                   CAST(COALESCE(stock, '0') AS DECIMAL(18,3)) AS current_stock,
+                   CAST(COALESCE(min_stock, '0') AS DECIMAL(18,3)) AS minimum_stock,
                    COALESCE(unit, 'PCS') AS unit
             FROM product
             WHERE active = 1
-              AND CAST(COALESCE(min_stock, '0') AS NUMERIC) > 0
-              AND CAST(COALESCE(stock, '0') AS NUMERIC) > 0
-              AND CAST(COALESCE(stock, '0') AS NUMERIC)
-                    <= CAST(COALESCE(min_stock, '0') AS NUMERIC)
+              AND CAST(COALESCE(min_stock, '0') AS DECIMAL(18,3)) > 0
+              AND CAST(COALESCE(stock, '0') AS DECIMAL(18,3)) > 0
+              AND CAST(COALESCE(stock, '0') AS DECIMAL(18,3))
+                    <= CAST(COALESCE(min_stock, '0') AS DECIMAL(18,3))
             ORDER BY current_stock ASC, name
         """;
 
@@ -212,12 +212,12 @@ public record StockAlert(
 
         String sql = """
             SELECT name, barcode,
-                   CAST(COALESCE(stock, '0') AS NUMERIC) AS current_stock,
-                   CAST(COALESCE(min_stock, '0') AS NUMERIC) AS minimum_stock,
+                   CAST(COALESCE(stock, '0') AS DECIMAL(18,3)) AS current_stock,
+                   CAST(COALESCE(min_stock, '0') AS DECIMAL(18,3)) AS minimum_stock,
                    COALESCE(unit, 'PCS') AS unit
             FROM product
             WHERE active = 1
-              AND CAST(COALESCE(stock, '0') AS NUMERIC) <= 0
+              AND CAST(COALESCE(stock, '0') AS DECIMAL(18,3)) <= 0
             ORDER BY name
         """;
 
@@ -232,17 +232,17 @@ public record StockAlert(
 
         String sql = """
             SELECT name, barcode,
-                   CAST(COALESCE(stock, '0') AS NUMERIC) AS current_stock,
-                   CAST(COALESCE(min_stock, '0') AS NUMERIC) AS minimum_stock,
+                   CAST(COALESCE(stock, '0') AS DECIMAL(18,3)) AS current_stock,
+                   CAST(COALESCE(min_stock, '0') AS DECIMAL(18,3)) AS minimum_stock,
                    COALESCE(unit, 'PCS') AS unit
             FROM product
             WHERE active = 1
               AND (
-                    CAST(COALESCE(stock, '0') AS NUMERIC) <= 0
+                    CAST(COALESCE(stock, '0') AS DECIMAL(18,3)) <= 0
                     OR (
-                        CAST(COALESCE(min_stock, '0') AS NUMERIC) > 0
-                        AND CAST(COALESCE(stock, '0') AS NUMERIC)
-                            <= CAST(COALESCE(min_stock, '0') AS NUMERIC)
+                        CAST(COALESCE(min_stock, '0') AS DECIMAL(18,3)) > 0
+                        AND CAST(COALESCE(stock, '0') AS DECIMAL(18,3))
+                            <= CAST(COALESCE(min_stock, '0') AS DECIMAL(18,3))
                     )
               )
             ORDER BY current_stock ASC, name

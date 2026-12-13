@@ -2,6 +2,7 @@ package com.pos.ui;
 
 import com.pos.dao.UserDao;
 import com.pos.dao.UserDao.AuthUser;
+import com.pos.security.AmcService;
 import com.pos.security.UserSession;
 
 import javax.swing.*;
@@ -42,6 +43,7 @@ public class LoginFrame extends JFrame {
     private final JLabel message = new JLabel(" ");
     private final JLabel capsLbl = new JLabel(" ");
     private final AppButton signInButton = new AppButton("Sign in  →");
+    private final JLabel amcLbl = new JLabel(" ");
 
     public LoginFrame() {
         super("Billing Buddy | Sign in");
@@ -61,7 +63,40 @@ public class LoginFrame extends JFrame {
         add(buildFormPanel());
         getRootPane().setDefaultButton(signInButton);
 
+        // Developer-only AMC access: Ctrl+Shift+A (also the small "AMC" link on the form)
+        getRootPane().registerKeyboardAction(e -> openAmc(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_A, java.awt.event.InputEvent.CTRL_DOWN_MASK
+                        | java.awt.event.InputEvent.SHIFT_DOWN_MASK),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        refreshAmcStatus();
+
         SwingUtilities.invokeLater(() -> password.requestFocusInWindow());
+    }
+
+    // =====================================================================
+    //  AMC (Annual Maintenance Contract) - developer password protected
+    // =====================================================================
+
+    private void openAmc() {
+        AmcDialog.open(this);
+        refreshAmcStatus();
+    }
+
+    /** Shows the AMC state under the form and blocks sign-in when the AMC is not valid. */
+    private AmcService.Status refreshAmcStatus() {
+        AmcService.Status st;
+        try {
+            st = AmcService.status();
+        } catch (RuntimeException ex) {
+            st = new AmcService.Status(AmcService.State.TAMPERED, null, 0, "AMC could not be verified.");
+        }
+        amcLbl.setText("<html>" + st.message().replace("&", "&amp;").replace("<", "&lt;") + "</html>");
+        amcLbl.setForeground(st.loginAllowed()
+                ? (st.state() == AmcService.State.EXPIRING_SOON ? AMBER : MUTED) : RED);
+        signInButton.setEnabled(st.loginAllowed());
+        username.setEnabled(st.loginAllowed());
+        password.setEnabled(st.loginAllowed());
+        return st;
     }
 
     // =====================================================================
@@ -406,6 +441,17 @@ public class LoginFrame extends JFrame {
 
         card.add(Box.createVerticalStrut(20));
         card.add(lbl("First login: admin  /  Admin@123", ui(Font.PLAIN, 12), MUTED));
+        card.add(Box.createVerticalStrut(14));
+        amcLbl.setFont(ui(Font.PLAIN, 12));
+        amcLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(amcLbl);
+        card.add(Box.createVerticalStrut(4));
+        JLabel amcLink = lbl("AMC (service access)", ui(Font.PLAIN, 11), MUTED);
+        amcLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        amcLink.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) { openAmc(); }
+        });
+        card.add(amcLink);
 
         // caps lock detection
         password.addKeyListener(new KeyAdapter() {
@@ -439,6 +485,11 @@ public class LoginFrame extends JFrame {
     // =====================================================================
 
     private void login() {
+        AmcService.Status amc = refreshAmcStatus();
+        if (!amc.loginAllowed()) {
+            message.setText("Sign-in is locked. " + amc.message());
+            return;
+        }
         char[] secret = password.getPassword();
         try {
             if (username.getText().isBlank() || secret.length == 0) {
@@ -454,10 +505,13 @@ public class LoginFrame extends JFrame {
             }
             AuthUser u = result.get();
             UserSession.start(new UserSession(u.id(), u.username(), u.fullName(), u.role()));
+            if (amc.state() == AmcService.State.EXPIRING_SOON) {
+                JOptionPane.showMessageDialog(this, amc.message(), "AMC reminder", JOptionPane.WARNING_MESSAGE);
+            }
             new DashboardFrame().setVisible(true);
             dispose();
         } catch (RuntimeException ex) {
-            message.setText("Unable to sign in. Check database and try again.");
+            message.setText("Unable to sign in. Check the MySQL connection and try again.");
         } finally {
             java.util.Arrays.fill(secret, '\0');
         }

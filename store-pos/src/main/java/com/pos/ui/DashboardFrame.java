@@ -422,7 +422,8 @@ JLabel mark = new JLabel(new ImageIcon(scaled));
 
         addModule(side, "⚙", "SETTINGS", false,
                 new Object[]{"●", "User Management", "ADMIN", (Runnable) this::openUsers},
-                new Object[]{"⚙", "Shop Settings", Permission.SHOP_SETTINGS, (Runnable) this::openShopSettings});
+                new Object[]{"⚙", "Shop Settings", Permission.SHOP_SETTINGS, (Runnable) this::openShopSettings},
+                new Object[]{"●", "Backup & Restore", "ADMIN", (Runnable) this::openBackup});
         
         
 
@@ -2507,6 +2508,11 @@ if (smartAnswer != null) {
     private void openUsers() {
         if (!requireAdmin("User Management")) return;
         new UserManagementFrame().setVisible(true);
+    }
+
+    private void openBackup() {
+        if (!requireAdmin("Backup & Restore")) return;
+        new BackupFrame(this).setVisible(true);
     }
 
     private void openInvoiceReports() {

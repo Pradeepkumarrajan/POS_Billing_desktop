@@ -282,7 +282,7 @@ public class ReturnDao {
         Map<String, BigDecimal[]> grouped = new LinkedHashMap<>();   // {qty, lineTotal}
         Map<String, String> names = new HashMap<>();
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT product_id, product_name, qty, line_total FROM bill_item WHERE bill_id = ?")) {
+                "SELECT product_id, product_name, qty, line_total FROM bill_item WHERE bill_id = ? ORDER BY seq")) {
             ps.setString(1, billId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {

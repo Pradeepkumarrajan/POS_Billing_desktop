@@ -36,7 +36,7 @@ public class InvoiceReportDao {
             SELECT b.id, b.bill_no, b.created_at, COALESCE(b.cashier,''),
                    COALESCE(b.subtotal,'0'), COALESCE(b.discount,'0'), COALESCE(b.tax_total,'0'),
                    COALESCE(b.grand_total,'0'),
-                   COALESCE((SELECT SUM(CAST(p.amount AS NUMERIC)) FROM payment p WHERE p.bill_id=b.id),0),
+                   COALESCE((SELECT SUM(CAST(p.amount AS DECIMAL(18,2))) FROM payment p WHERE p.bill_id=b.id),0),
                    COALESCE((SELECT GROUP_CONCAT(DISTINCT p.mode) FROM payment p WHERE p.bill_id=b.id),''),
                    COALESCE((SELECT l.name FROM acct_bill_customer bc
                              JOIN ledger_master l ON l.id = bc.customer_id
@@ -93,7 +93,7 @@ public InvoiceRow findByInvoiceNo(String invoiceNo) {
                COALESCE(b.grand_total,'0'),
 
                COALESCE((
-                   SELECT SUM(CAST(p.amount AS NUMERIC))
+                   SELECT SUM(CAST(p.amount AS DECIMAL(18,2)))
                    FROM payment p
                    WHERE p.bill_id = b.id
                ),0),

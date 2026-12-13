@@ -60,34 +60,42 @@ public class AccountDao {
         if (ready) return;
         synchronized (AccountDao.class) {
             if (ready) return;
+            final String T = Database.TABLE_OPTS;
             String[] ddl = {
-                "CREATE TABLE IF NOT EXISTS acct_bill_customer(bill_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_acct_bill_customer_cust ON acct_bill_customer(customer_id)",
+                "CREATE TABLE IF NOT EXISTS acct_bill_customer(bill_id VARCHAR(64) NOT NULL PRIMARY KEY, customer_id VARCHAR(64) NOT NULL)" + T,
+                "INDEX acct_bill_customer idx_acct_bill_customer_cust customer_id",
 
-                "CREATE TABLE IF NOT EXISTS acct_customer_receipt(id TEXT PRIMARY KEY, receipt_no TEXT NOT NULL, "
-                    + "customer_id TEXT NOT NULL, amount TEXT NOT NULL, mode TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_acct_receipt_cust ON acct_customer_receipt(customer_id)",
+                "CREATE TABLE IF NOT EXISTS acct_customer_receipt(seq BIGINT NOT NULL AUTO_INCREMENT UNIQUE, id VARCHAR(64) NOT NULL PRIMARY KEY, receipt_no VARCHAR(50) NOT NULL, "
+                    + "customer_id VARCHAR(64) NOT NULL, amount VARCHAR(40) NOT NULL, mode VARCHAR(30) NOT NULL, note TEXT, created_at BIGINT NOT NULL)" + T,
+                "INDEX acct_customer_receipt idx_acct_receipt_cust customer_id",
 
-                "CREATE TABLE IF NOT EXISTS acct_receipt_allocation(id TEXT PRIMARY KEY, receipt_id TEXT NOT NULL, "
-                    + "target_type TEXT NOT NULL, bill_id TEXT, amount TEXT NOT NULL, created_at INTEGER NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_acct_alloc_receipt ON acct_receipt_allocation(receipt_id)",
+                "CREATE TABLE IF NOT EXISTS acct_receipt_allocation(seq BIGINT NOT NULL AUTO_INCREMENT UNIQUE, id VARCHAR(64) NOT NULL PRIMARY KEY, receipt_id VARCHAR(64) NOT NULL, "
+                    + "target_type VARCHAR(30) NOT NULL, bill_id VARCHAR(64), amount VARCHAR(40) NOT NULL, created_at BIGINT NOT NULL)" + T,
+                "INDEX acct_receipt_allocation idx_acct_alloc_receipt receipt_id",
 
-                "CREATE TABLE IF NOT EXISTS acct_sales_return(id TEXT PRIMARY KEY, return_no TEXT NOT NULL, bill_id TEXT NOT NULL, "
-                    + "customer_id TEXT, total TEXT NOT NULL, adjusted TEXT NOT NULL, refunded TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_acct_sret_bill ON acct_sales_return(bill_id)",
+                "CREATE TABLE IF NOT EXISTS acct_sales_return(id VARCHAR(64) NOT NULL PRIMARY KEY, return_no VARCHAR(50) NOT NULL, bill_id VARCHAR(64) NOT NULL, "
+                    + "customer_id VARCHAR(64), total VARCHAR(40) NOT NULL, adjusted VARCHAR(40) NOT NULL, refunded VARCHAR(40) NOT NULL, note TEXT, created_at BIGINT NOT NULL)" + T,
+                "INDEX acct_sales_return idx_acct_sret_bill bill_id",
 
-                "CREATE TABLE IF NOT EXISTS acct_sales_return_item(id TEXT PRIMARY KEY, return_id TEXT NOT NULL, product_id TEXT NOT NULL, "
-                    + "product_name TEXT, qty TEXT NOT NULL, rate TEXT NOT NULL, line_total TEXT NOT NULL)",
-                "CREATE INDEX IF NOT EXISTS idx_acct_sretitem_ret ON acct_sales_return_item(return_id)",
+                "CREATE TABLE IF NOT EXISTS acct_sales_return_item(seq BIGINT NOT NULL AUTO_INCREMENT UNIQUE, id VARCHAR(64) NOT NULL PRIMARY KEY, return_id VARCHAR(64) NOT NULL, product_id VARCHAR(64) NOT NULL, "
+                    + "product_name VARCHAR(255), qty VARCHAR(40) NOT NULL, rate VARCHAR(40) NOT NULL, line_total VARCHAR(40) NOT NULL)" + T,
+                "INDEX acct_sales_return_item idx_acct_sretitem_ret return_id",
 
-                "CREATE TABLE IF NOT EXISTS acct_supplier_return(id TEXT PRIMARY KEY, return_no TEXT NOT NULL, supplier_id TEXT NOT NULL, "
-                    + "supplier_name TEXT, total TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS acct_supplier_return(id VARCHAR(64) NOT NULL PRIMARY KEY, return_no VARCHAR(50) NOT NULL, supplier_id VARCHAR(64) NOT NULL, "
+                    + "supplier_name VARCHAR(255), total VARCHAR(40) NOT NULL, note TEXT, created_at BIGINT NOT NULL)" + T,
 
-                "CREATE TABLE IF NOT EXISTS acct_supplier_return_item(id TEXT PRIMARY KEY, return_id TEXT NOT NULL, product_id TEXT NOT NULL, "
-                    + "product_name TEXT, qty TEXT NOT NULL, rate TEXT NOT NULL, line_total TEXT NOT NULL)"
+                "CREATE TABLE IF NOT EXISTS acct_supplier_return_item(seq BIGINT NOT NULL AUTO_INCREMENT UNIQUE, id VARCHAR(64) NOT NULL PRIMARY KEY, return_id VARCHAR(64) NOT NULL, product_id VARCHAR(64) NOT NULL, "
+                    + "product_name VARCHAR(255), qty VARCHAR(40) NOT NULL, rate VARCHAR(40) NOT NULL, line_total VARCHAR(40) NOT NULL)" + T
             };
             try (Connection c = Database.get(); Statement s = c.createStatement()) {
-                for (String d : ddl) s.execute(d);
+                for (String d : ddl) {
+                    if (d.startsWith("INDEX ")) {
+                        String[] p = d.split(" ");
+                        Database.ensureIndex(c, p[1], p[2], p[3], false);
+                    } else {
+                        s.execute(d);
+                    }
+                }
                 ready = true;
             } catch (SQLException e) {
                 throw new RuntimeException("Could not prepare account tables", e);

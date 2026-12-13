@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** SQLite-backed authentication and user administration. */
+/** MySQL-backed authentication and user administration. */
 public class UserDao {
     public record AuthUser(String id, String username, String fullName, String role) {}
     public record UserRecord(String id, String username, String fullName, String role,
@@ -18,15 +18,15 @@ public class UserDao {
     public void initializeUsers() {
         String create = """
             CREATE TABLE IF NOT EXISTS app_user (
-              id TEXT PRIMARY KEY,
-              username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-              full_name TEXT NOT NULL,
-              password_salt TEXT NOT NULL,
-              password_hash TEXT NOT NULL,
-              role TEXT NOT NULL CHECK(role IN ('ADMIN','CASHIER')),
-              active INTEGER NOT NULL DEFAULT 1,
-              created_at INTEGER NOT NULL
-            )""";
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              username VARCHAR(100) NOT NULL UNIQUE,
+              full_name VARCHAR(150) NOT NULL,
+              password_salt VARCHAR(255) NOT NULL,
+              password_hash VARCHAR(255) NOT NULL,
+              role VARCHAR(20) NOT NULL CHECK(role IN ('ADMIN','CASHIER')),
+              active TINYINT NOT NULL DEFAULT 1,
+              created_at BIGINT NOT NULL
+            )""" + Database.TABLE_OPTS;
         try (Connection c = Database.get(); Statement s = c.createStatement()) {
             s.execute(create);
             try (ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM app_user")) {
@@ -63,7 +63,7 @@ public class UserDao {
 
     public List<UserRecord> findAll() throws SQLException {
         List<UserRecord> users = new ArrayList<>();
-        String sql = "SELECT id,username,full_name,role,active,created_at FROM app_user ORDER BY CASE role WHEN 'ADMIN' THEN 0 ELSE 1 END, username COLLATE NOCASE";
+        String sql = "SELECT id,username,full_name,role,active,created_at FROM app_user ORDER BY CASE role WHEN 'ADMIN' THEN 0 ELSE 1 END, username";
         try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) users.add(new UserRecord(rs.getString("id"), rs.getString("username"),
                     rs.getString("full_name"), rs.getString("role"), rs.getInt("active") == 1, rs.getLong("created_at")));

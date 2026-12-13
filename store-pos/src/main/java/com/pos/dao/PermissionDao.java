@@ -23,7 +23,7 @@ public class PermissionDao {
             if (ready) return;
             try (Connection c = Database.get(); Statement s = c.createStatement()) {
                 s.execute("CREATE TABLE IF NOT EXISTS user_permission("
-                        + "user_id TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(user_id, code))");
+                        + "user_id VARCHAR(64) NOT NULL, code VARCHAR(64) NOT NULL, PRIMARY KEY(user_id, code))" + Database.TABLE_OPTS);
                 ready = true;
             } catch (SQLException e) {
                 throw new RuntimeException("Could not prepare permissions table", e);

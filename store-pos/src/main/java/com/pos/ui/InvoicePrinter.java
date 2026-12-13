@@ -238,7 +238,7 @@ final class InvoicePrinter {
                     + "COALESCE(bi.discount,'0'), COALESCE(bi.tax_percent,'0'), COALESCE(bi.line_total,'0'), "
                     + "COALESCE(p.unit,'') "
                     + "FROM bill_item bi LEFT JOIN product p ON p.id = bi.product_id "
-                    + "WHERE bi.bill_id = ? ORDER BY bi.rowid")) {
+                    + "WHERE bi.bill_id = ? ORDER BY bi.seq")) {
                 ps.setString(1, billId);
                 try ( ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
@@ -252,7 +252,7 @@ final class InvoicePrinter {
             List<Pay> pays = new ArrayList<>();
             BigDecimal paid = BigDecimal.ZERO;
             try ( PreparedStatement ps = c.prepareStatement(
-                    "SELECT COALESCE(mode,''), COALESCE(amount,'0') FROM payment WHERE bill_id = ?")) {
+                    "SELECT COALESCE(mode,''), COALESCE(amount,'0') FROM payment WHERE bill_id = ? ORDER BY seq")) {
                 ps.setString(1, billId);
                 try ( ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {

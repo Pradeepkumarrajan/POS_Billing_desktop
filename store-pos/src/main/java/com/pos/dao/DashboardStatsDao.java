@@ -66,8 +66,8 @@ public class DashboardStatsDao {
     private PeriodStats period(Connection c, long from, long to) throws SQLException {
         String sql = """
                 SELECT COUNT(*),
-                       COALESCE(SUM(CAST(COALESCE(b.grand_total,'0') AS NUMERIC)),0),
-                       COALESCE(SUM((SELECT COALESCE(SUM(CAST(p.amount AS NUMERIC)),0)
+                       COALESCE(SUM(CAST(COALESCE(b.grand_total,'0') AS DECIMAL(18,2))),0),
+                       COALESCE(SUM((SELECT COALESCE(SUM(CAST(p.amount AS DECIMAL(18,2))),0)
                                      FROM payment p WHERE p.bill_id=b.id)),0)
                 FROM bill b
                 WHERE b.created_at >= ? AND b.created_at < ?
@@ -85,7 +85,7 @@ public class DashboardStatsDao {
     }
 
     private BigDecimal purchaseTotal(Connection c, long from, long to) throws SQLException {
-        String sql = "SELECT COALESCE(SUM(CAST(total AS NUMERIC)),0) " +
+        String sql = "SELECT COALESCE(SUM(CAST(total AS DECIMAL(18,2))),0) " +
                 "FROM goods_receipt WHERE received_at >= ? AND received_at < ?";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, from);
@@ -99,9 +99,9 @@ public class DashboardStatsDao {
     private InventoryStats inventoryStats(Connection c) throws SQLException {
         String sql = """
                 SELECT COUNT(*),
-                       SUM(CASE WHEN CAST(COALESCE(stock,'0') AS NUMERIC) <= 0 THEN 1 ELSE 0 END),
-                       SUM(CASE WHEN CAST(COALESCE(min_stock,'0') AS NUMERIC) > 0
-                                 AND CAST(COALESCE(stock,'0') AS NUMERIC) <= CAST(COALESCE(min_stock,'0') AS NUMERIC)
+                       SUM(CASE WHEN CAST(COALESCE(stock,'0') AS DECIMAL(18,3)) <= 0 THEN 1 ELSE 0 END),
+                       SUM(CASE WHEN CAST(COALESCE(min_stock,'0') AS DECIMAL(18,3)) > 0
+                                 AND CAST(COALESCE(stock,'0') AS DECIMAL(18,3)) <= CAST(COALESCE(min_stock,'0') AS DECIMAL(18,3))
                                 THEN 1 ELSE 0 END)
                 FROM product WHERE active=1
                 """;
@@ -117,9 +117,9 @@ public class DashboardStatsDao {
                 SELECT name, COALESCE(stock,'0'), COALESCE(min_stock,'0'), COALESCE(unit,'PCS')
                 FROM product
                 WHERE active=1
-                  AND CAST(COALESCE(min_stock,'0') AS NUMERIC) > 0
-                  AND CAST(COALESCE(stock,'0') AS NUMERIC) <= CAST(COALESCE(min_stock,'0') AS NUMERIC)
-                ORDER BY CAST(COALESCE(stock,'0') AS NUMERIC), name
+                  AND CAST(COALESCE(min_stock,'0') AS DECIMAL(18,3)) > 0
+                  AND CAST(COALESCE(stock,'0') AS DECIMAL(18,3)) <= CAST(COALESCE(min_stock,'0') AS DECIMAL(18,3))
+                ORDER BY CAST(COALESCE(stock,'0') AS DECIMAL(18,3)), name
                 LIMIT 20
                 """;
         try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
@@ -147,8 +147,8 @@ public class DashboardStatsDao {
         List<TopProduct> rows = new ArrayList<>();
         String sql = """
                 SELECT bi.product_name,
-                       COALESCE(SUM(CAST(COALESCE(bi.qty,'0') AS NUMERIC)),0) AS sold_qty,
-                       COALESCE(SUM(CAST(COALESCE(bi.line_total,'0') AS NUMERIC)),0) AS sales_total
+                       COALESCE(SUM(CAST(COALESCE(bi.qty,'0') AS DECIMAL(18,3))),0) AS sold_qty,
+                       COALESCE(SUM(CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2))),0) AS sales_total
                 FROM bill_item bi
                 JOIN bill b ON b.id=bi.bill_id
                 WHERE b.created_at >= ? AND b.created_at < ?

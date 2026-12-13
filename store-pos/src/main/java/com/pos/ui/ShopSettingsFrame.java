@@ -29,6 +29,21 @@ public class ShopSettingsFrame extends JFrame {
     private final JTextField gstin = field();
     private final JTextField stateCode = field();
     private final JTextField footer = field();
+    private final JComboBox<BusinessTypeOption> businessType =
+        new JComboBox<>(new BusinessTypeOption[]{
+                new BusinessTypeOption("Textiles", "TEXTILES"),
+                new BusinessTypeOption("Medical / Pharmacy", "MEDICAL"),
+                new BusinessTypeOption("Hardware", "HARDWARE"),
+                new BusinessTypeOption("Departmental Store", "DEPARTMENTAL"),
+                new BusinessTypeOption("General Retail", "GENERAL_RETAIL")
+        });
+
+private record BusinessTypeOption(String label, String code) {
+    @Override
+    public String toString() {
+        return label;
+    }
+}
 
     // ---------- logo ----------
     private final LogoPreview preview = new LogoPreview();
@@ -78,6 +93,9 @@ public class ShopSettingsFrame extends JFrame {
         content.add(logoSection(), g);
 
         g.gridwidth = 1;
+        
+        // Business Type
+addBusinessTypeField(content, g, 0, 2, 2);
         addField(content, g, "Shop / Business Name *", shopName, 0, 2, 2);
         addField(content, g, "Address Line 1", address1, 0, 3, 2);
         addField(content, g, "Address Line 2", address2, 0, 4, 2);
@@ -251,6 +269,40 @@ public class ShopSettingsFrame extends JFrame {
         cell.add(l); cell.add(Box.createVerticalStrut(6)); cell.add(field);
         panel.add(cell, label);
     }
+    
+    private void addBusinessTypeField(
+        JPanel panel,
+        GridBagConstraints base,
+        int col,
+        int row,
+        int span
+) {
+    GridBagConstraints g = (GridBagConstraints) base.clone();
+
+    g.gridx = col;
+    g.gridy = row;
+    g.gridwidth = span;
+    g.weightx = 1;
+
+    JPanel cell = new JPanel();
+    cell.setOpaque(false);
+    cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
+
+    JLabel label = new JLabel("Business Type *");
+    label.setForeground(UITheme.TEXT);
+    label.setFont(label.getFont().deriveFont(Font.BOLD, 12f));
+
+    businessType.setPreferredSize(new Dimension(280, 38));
+    businessType.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+    businessType.setBackground(Color.WHITE);
+    businessType.setForeground(UITheme.TEXT);
+
+    cell.add(label);
+    cell.add(Box.createVerticalStrut(6));
+    cell.add(businessType);
+
+    panel.add(cell, g);
+}
 
     private JPanel actions() {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
@@ -269,7 +321,16 @@ public class ShopSettingsFrame extends JFrame {
         shopName.setText(p.shopName()); address1.setText(p.addressLine1()); address2.setText(p.addressLine2());
         city.setText(p.city()); state.setText(p.state()); pin.setText(p.pinCode()); phone.setText(p.phone());
         email.setText(p.email()); gstin.setText(p.gstin()); stateCode.setText(p.stateCode()); footer.setText(p.footerMessage());
+String savedType = p.businessType();
 
+for (int i = 0; i < businessType.getItemCount(); i++) {
+    BusinessTypeOption option = businessType.getItemAt(i);
+
+    if (option.code().equalsIgnoreCase(savedType)) {
+        businessType.setSelectedIndex(i);
+        break;
+    }
+}
         try {
             ShopLogoDao.Logo l = logoDao.get();
             if (l == null) {
@@ -302,9 +363,27 @@ public class ShopSettingsFrame extends JFrame {
             gstin.requestFocus(); return;
         }
         try {
-            dao.save(new ShopProfile(shopName.getText(), address1.getText(), address2.getText(), city.getText(),
-                    state.getText(), pin.getText(), phone.getText(), email.getText(), gst, stateCode.getText(), footer.getText()));
+            BusinessTypeOption selected =
+        (BusinessTypeOption) businessType.getSelectedItem();
 
+String selectedBusinessType = selected == null
+        ? "GENERAL_RETAIL"
+        : selected.code();
+
+dao.save(new ShopProfile(
+        shopName.getText(),
+        address1.getText(),
+        address2.getText(),
+        city.getText(),
+        state.getText(),
+        pin.getText(),
+        phone.getText(),
+        email.getText(),
+        gst,
+        stateCode.getText(),
+        footer.getText(),
+        selectedBusinessType
+));
             if (logoImage != null) {
                 if (logoChanged) logoDao.save(logoImage, onInvoice.isSelected(), onReceipt.isSelected());
                 else logoDao.saveOptions(onInvoice.isSelected(), onReceipt.isSelected());
