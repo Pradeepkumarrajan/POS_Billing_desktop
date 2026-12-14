@@ -48,7 +48,6 @@ com\pos\dao\SupplierDao.class
 com\pos\ui\InvoicePrinter$Btn.class
 com\pos\ui\CustomerFrame$1.class
 com\pos\ui\PurchaseManagementFrame$1.class
-.netbeans_automatic_build
 com\pos\dao\AccountDao$Stats.class
 com\pos\db\Database.class
 com\pos\ui\BillingFrame$5.class
@@ -83,6 +82,7 @@ com\pos\ui\AccountsSection$Head.class
 com\pos\dao\DashboardStatsDao$LowStockRow.class
 com\pos\dao\PurchaseDao.class
 com\pos\security\PasswordUtil.class
+com\pos\dao\DashboardDrilldownDao$SaleBill.class
 com\pos\ui\BillingFrame$Kind.class
 com\pos\dao\UserDao$UserRecord.class
 com\pos\ui\AccountsSection$7.class
@@ -120,6 +120,7 @@ com\pos\ui\InvoiceReportFrame$6.class
 com\pos\ui\LedgerFrame$LedgerTableRenderer.class
 com\pos\ui\DashboardFrame$RoundedPanel.class
 com\pos\ui\BillingFrame$1.class
+com\pos\dao\DashboardDrilldownDao$PurchaseItem.class
 com\pos\ui\BackupFrame$2.class
 com\pos\ui\DashboardFrame.class
 com\pos\dao\DashboardStatsDao$TopProduct.class
@@ -170,6 +171,7 @@ com\pos\ui\UserManagementFrame$HeadRenderer.class
 com\pos\dao\DeliveryChallanDao$SavedDc.class
 com\pos\ui\ShopSettingsFrame$LogoPreview.class
 com\pos\ui\DashboardFrame$DetailRenderer.class
+com\pos\ui\DashboardFrame$8.class
 com\pos\ui\CustomerFrame$5.class
 com\pos\ui\LoginFrame$AppButton.class
 com\pos\ui\PurchaseManagementFrame$AppButton.class
@@ -181,6 +183,7 @@ com\pos\ui\ProductFrame$5.class
 com\pos\dao\AccountDao$Sum.class
 com\pos\ui\BillingFrame$SearchField.class
 com\pos\dao\BuddyEngine.class
+com\pos\ui\DashboardFrame$9.class
 com\pos\ui\InvoiceReportFrame$3.class
 com\pos\dao\PurchaseDao$GrnItem.class
 com\pos\dao\SupplierDao$Supplier.class
@@ -227,6 +230,7 @@ com\pos\service\BillCalculator$Totals.class
 com\pos\ui\DashboardFrame$7.class
 com\pos\ui\UserManagementFrame$CellRenderer.class
 com\pos\ui\CustomerFrame$6.class
+com\pos\ui\DashboardFrame$10.class
 com\pos\ui\LoginFrame$RoundedPanel.class
 com\pos\ui\ProductFrame$4.class
 com\pos\ui\InvoicePrinter$Item.class
@@ -241,6 +245,7 @@ com\pos\ui\DashboardFrame$NavItem$1.class
 com\pos\dao\HeldBillDao$HeldSummary.class
 com\pos\security\AmcService$State.class
 com\pos\dao\AccountDao.class
+com\pos\dao\DashboardDrilldownDao$SaleItem.class
 com\pos\ui\AccountsSection$Card.class
 com\pos\ui\CustomerFrame$4.class
 com\pos\dao\PermissionDao.class
@@ -250,6 +255,7 @@ com\pos\dao\DashboardStatsDao$Snapshot.class
 com\pos\service\BackupService$Settings.class
 com\pos\ui\DashboardFrame$5.class
 com\pos\dao\AccountDao$Account.class
+com\pos\dao\DashboardDrilldownDao$PurchaseBill.class
 com\pos\ui\LoginFrame.class
 com\pos\ui\ProductFrame$1.class
 com\pos\ui\ProductFrame$RoundedPanel.class
@@ -275,6 +281,7 @@ com\pos\ui\CustomerFrame$TypeRenderer.class
 com\pos\dao\HeldBillDao$HeldBill.class
 com\pos\ui\DashboardFrame$Avatar.class
 com\pos\ui\ProductFrame$2.class
+com\pos\dao\DashboardDrilldownDao.class
 com\pos\dao\ReturnDao$SalesReturnResult.class
 com\pos\ui\ProductFrame$AppButton$1.class
 com\pos\ui\DashboardFrame$6.class

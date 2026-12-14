@@ -120,7 +120,6 @@ public class DashboardStatsDao {
                   AND CAST(COALESCE(min_stock,'0') AS DECIMAL(18,3)) > 0
                   AND CAST(COALESCE(stock,'0') AS DECIMAL(18,3)) <= CAST(COALESCE(min_stock,'0') AS DECIMAL(18,3))
                 ORDER BY CAST(COALESCE(stock,'0') AS DECIMAL(18,3)), name
-                LIMIT 20
                 """;
         try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) rows.add(new LowStockRow(rs.getString(1), decimal(rs.getString(2)),

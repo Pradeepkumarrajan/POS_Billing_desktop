@@ -1,6 +1,7 @@
 package com.pos.ui;
 
 import com.pos.dao.DashboardStatsDao;
+import com.pos.dao.DashboardDrilldownDao;
 import com.pos.dao.InvoiceReportDao;
 import com.pos.dao.InvoiceReportDao.InvoiceRow;
 import com.pos.dao.ProductDao;
@@ -38,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.swing.plaf.basic.BasicButtonUI;
@@ -1903,29 +1905,38 @@ if (smartAnswer != null) {
                 "Dashboard", JOptionPane.ERROR_MESSAGE);
     }
 
-    /** Sales / invoices between two dates (today, this week, this month). */
+    /** Sales widget: first show one row per invoice; double-click to open its own bill window. */
     private void showSales(String title, LocalDate from, LocalDate to) {
         try {
-            List<InvoiceRow> list = new InvoiceReportDao().search(from, to, "", "", "ALL");
+            DashboardDrilldownDao dao = new DashboardDrilldownDao();
+            List<DashboardDrilldownDao.SaleBill> bills = dao.salesBills(from, to);
             DateTimeFormatter dt = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
             List<Object[]> rows = new ArrayList<>();
-            for (InvoiceRow r : list) {
-                rows.add(new Object[]{
-                        r.invoiceNo(),
-                        Instant.ofEpochMilli(r.createdAt()).atZone(ZoneId.systemDefault()).format(dt),
-                        r.cashier(),
-                        r.subtotal(), r.discount(), r.tax(), r.grandTotal(), r.paid(), r.balance(),
-                        r.paymentModes(),
-                        r.status()
-                });
+            for (DashboardDrilldownDao.SaleBill b : bills) {
+                rows.add(new Object[]{b.invoiceNo(), Instant.ofEpochMilli(b.createdAt()).atZone(ZoneId.systemDefault()).format(dt),
+                        b.customer(), b.phone(), b.cashier(), b.grandTotal(), b.paid(), b.balance(),
+                        b.paymentModes(), b.status()});
             }
-            showDetail(title, rangeText(from, to),
-                    new String[]{"Invoice No", "Date & Time", "Cashier", "Subtotal", "Discount", "Tax",
-                            "Total", "Paid", "Balance", "Payment", "Status"},
-                    rows, new int[]{3, 4, 5, 6, 7, 8}, new int[0], null);
-        } catch (Exception ex) {
-            detailError("sales", ex);
-        }
+            showDetail(title, rangeText(from, to) + " · invoice list · double-click an invoice to view full bill",
+                    new String[]{"Invoice No", "Date & Time", "Customer", "Phone", "Cashier", "Invoice Total", "Paid", "Balance", "Payment Mode", "Status"},
+                    rows, new int[]{5, 6, 7}, new int[0], "Double-click a row to open the complete invoice in a separate window.",
+                    modelRow -> {
+                        DashboardDrilldownDao.SaleBill b = bills.get(modelRow);
+                        List<DashboardDrilldownDao.SaleItem> items = dao.saleItems(b.id());
+                        List<Object[]> itemRows = new ArrayList<>();
+                        for (DashboardDrilldownDao.SaleItem it : items) itemRows.add(new Object[]{it.product(), it.quantity(),
+                                it.unit(), it.rate(), it.discount(), it.taxPercent(), it.lineTotal()});
+                        showTransactionWindow("Sales Invoice · " + b.invoiceNo(), "Complete bill details",
+                                new String[][]{{"Invoice No", b.invoiceNo()}, {"Date & Time", Instant.ofEpochMilli(b.createdAt()).atZone(ZoneId.systemDefault()).format(dt)},
+                                        {"Customer", b.customer()}, {"Phone", b.phone()}, {"Address", b.address()},
+                                        {"GSTIN", b.gstin()}, {"Cashier", b.cashier()},
+                                        {"Payment Mode", blankDash(b.paymentModes())}, {"Payment Status", b.status()}},
+                                new String[]{"Product", "Qty", "Unit", "Rate", "Item Discount", "GST %", "Line Total"}, itemRows,
+                                new String[]{"Subtotal: " + money(b.subtotal()), "Bill Discount: " + money(b.discount()),
+                                        "GST: " + money(b.tax()), "Round Off: " + money(b.roundOff()), "Grand Total: " + money(b.grandTotal()),
+                                        "Paid: " + money(b.paid()), "Balance: " + money(b.balance())});
+                    });
+        } catch (Exception ex) { detailError("sales", ex); }
     }
 
     /** All active products with stock status. */
@@ -1976,19 +1987,103 @@ if (smartAnswer != null) {
                 rows, new int[]{3}, new int[]{2}, null);
     }
 
+    /** Purchase widget: one row per goods receipt; double-click to open its own GRN window. */
     private void showPurchases() {
-        if (lastSnapshot == null) return;
-        List<Object[]> rows = new ArrayList<>();
-        rows.add(new Object[]{LocalDate.now().format(DAY), "Goods received today", bd(lastSnapshot.purchaseToday())});
-        showDetail("Today's Purchases", LocalDate.now().format(DAY),
-                new String[]{"Date", "Description", "Amount"},
-                rows, new int[]{2}, new int[0],
-                "Item-wise purchase records are available in Purchases > Purchase Management.");
+        LocalDate today = LocalDate.now();
+        try {
+            DashboardDrilldownDao dao = new DashboardDrilldownDao();
+            List<DashboardDrilldownDao.PurchaseBill> bills = dao.purchaseBills(today, today);
+            DateTimeFormatter dt = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
+            List<Object[]> rows = new ArrayList<>();
+            for (DashboardDrilldownDao.PurchaseBill b : bills) rows.add(new Object[]{b.grnNo(), b.poNo(), b.supplier(),
+                    b.supplierPhone(), b.supplierInvoiceNo(), b.supplierInvoiceDate(),
+                    Instant.ofEpochMilli(b.receivedAt()).atZone(ZoneId.systemDefault()).format(dt),
+                    b.receivedBy(), b.total()});
+            showDetail("Today's Purchases", rangeText(today, today) + " · goods receipt list · double-click a GRN to view full purchase",
+                    new String[]{"GRN No", "PO No", "Supplier", "Supplier Phone", "Supplier Invoice", "Invoice Date", "Received At", "Received By", "GRN Total"},
+                    rows, new int[]{8}, new int[0], "Double-click a row to open the complete goods receipt in a separate window.",
+                    modelRow -> {
+                        DashboardDrilldownDao.PurchaseBill b = bills.get(modelRow);
+                        List<DashboardDrilldownDao.PurchaseItem> items = dao.purchaseItems(b.id());
+                        List<Object[]> itemRows = new ArrayList<>();
+                        for (DashboardDrilldownDao.PurchaseItem it : items) itemRows.add(new Object[]{it.product(), it.quantity(), it.unit(), it.unitCost(), it.lineTotal()});
+                        showTransactionWindow("Purchase GRN · " + b.grnNo(), "Complete goods receipt details",
+                                new String[][]{{"GRN No", b.grnNo()}, {"Purchase Order", blankDash(b.poNo())},
+                                        {"Supplier", b.supplier()}, {"Supplier Phone", b.supplierPhone()},
+                                        {"Supplier Invoice No", b.supplierInvoiceNo()}, {"Supplier Invoice Date", b.supplierInvoiceDate()},
+                                        {"Received At", Instant.ofEpochMilli(b.receivedAt()).atZone(ZoneId.systemDefault()).format(dt)},
+                                        {"Received By", b.receivedBy()}, {"Notes", blankDash(b.notes())}},
+                                new String[]{"Product", "Received Qty", "Unit", "Unit Cost", "Line Total"}, itemRows,
+                                new String[]{"Goods Receipt Total: " + money(b.total())});
+                    });
+        } catch (Exception ex) { detailError("purchase details", ex); }
+    }
+
+    private static String blankDash(String value) { return value == null || value.isBlank() ? "-" : value; }
+
+    /** A separate, focused window for the selected invoice or GRN. */
+    private void showTransactionWindow(String title, String subtitle, String[][] fields,
+                                       String[] itemHeaders, List<Object[]> itemRows, String[] totals) {
+        JDialog d = new JDialog(this, title, true);
+        d.setLayout(new BorderLayout(0, 0));
+        d.getContentPane().setBackground(BG);
+        JPanel header = new JPanel(); header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setBackground(NAVY); header.setBorder(new EmptyBorder(16, 22, 16, 22));
+        header.add(lbl("BILLING BUDDY  /  TRANSACTION DETAILS", ui(Font.BOLD, 10), new Color(119, 200, 190)));
+        header.add(Box.createVerticalStrut(5));
+        header.add(lbl(title, ui(Font.BOLD, 21), Color.WHITE));
+        header.add(Box.createVerticalStrut(3));
+        header.add(lbl(subtitle, ui(Font.PLAIN, 12), new Color(190, 210, 228)));
+        d.add(header, BorderLayout.NORTH);
+
+        JPanel content = new JPanel(new BorderLayout(0, 12)); content.setOpaque(false);
+        content.setBorder(new EmptyBorder(16, 20, 14, 20));
+        JPanel info = new JPanel(new GridLayout(0, 2, 12, 8)); info.setBackground(Color.WHITE);
+        info.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE), new EmptyBorder(14, 16, 14, 16)));
+        for (String[] field : fields) {
+            JPanel cell = new JPanel(new BorderLayout(0, 3)); cell.setOpaque(false);
+            cell.add(lbl(field[0], ui(Font.BOLD, 10), MUTED), BorderLayout.NORTH);
+            cell.add(lbl(blankDash(field[1]), ui(Font.BOLD, 13), TEXT), BorderLayout.CENTER);
+            info.add(cell);
+        }
+        content.add(info, BorderLayout.NORTH);
+
+        DefaultTableModel model = new DefaultTableModel(itemHeaders, 0) {
+            @Override public boolean isCellEditable(int r, int c) { return false; }
+        };
+        for (Object[] row : itemRows) model.addRow(row);
+        JTable table = new JTable(model); table.setRowHeight(34); table.setFont(ui(Font.PLAIN, 13));
+        table.setShowGrid(false); table.setIntercellSpacing(new Dimension(0, 0)); table.setFillsViewportHeight(true);
+        table.setDefaultRenderer(Object.class, new DetailRenderer(new int[]{1}));
+        JTableHeader th = table.getTableHeader(); th.setPreferredSize(new Dimension(0, 34)); th.setReorderingAllowed(false);
+        th.setDefaultRenderer(new CellRenderer(true, new int[0]));
+        JScrollPane scroll = new JScrollPane(table); scroll.setBorder(BorderFactory.createLineBorder(LINE));
+        scroll.getViewport().setBackground(Color.WHITE);
+        content.add(scroll, BorderLayout.CENTER);
+
+        JPanel bottom = new JPanel(new BorderLayout(12, 0)); bottom.setOpaque(false);
+        JPanel totalPanel = new JPanel(); totalPanel.setLayout(new BoxLayout(totalPanel, BoxLayout.Y_AXIS));
+        totalPanel.setBackground(Color.WHITE); totalPanel.setBorder(new EmptyBorder(10, 14, 10, 14));
+        for (String line : totals) totalPanel.add(lbl(line, ui(Font.BOLD, 13), line.startsWith("Grand Total") || line.startsWith("Goods Receipt Total") ? TEAL : TEXT));
+        bottom.add(totalPanel, BorderLayout.EAST);
+        PillButton close = new PillButton("Close", new Color(240, 244, 249), TEXT, new Color(225, 243, 241));
+        close.setFont(ui(Font.BOLD, 13)); close.addActionListener(e -> d.dispose());
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0)); actions.setOpaque(false); actions.add(close);
+        bottom.add(actions, BorderLayout.SOUTH);
+        content.add(bottom, BorderLayout.SOUTH);
+        d.add(content, BorderLayout.CENTER);
+        d.getRootPane().registerKeyboardAction(e -> d.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        d.setSize(940, 720); d.setMinimumSize(new Dimension(760, 560)); d.setLocationRelativeTo(this); d.setVisible(true);
     }
 
     /** Generic detail window: sortable table + summary + Export to Excel. */
     private void showDetail(String title, String subtitle, String[] heads, List<Object[]> rows,
                             int[] sumCols, int[] qtyCols, String note) {
+        showDetail(title, subtitle, heads, rows, sumCols, qtyCols, note, null);
+    }
+
+    private void showDetail(String title, String subtitle, String[] heads, List<Object[]> rows,
+                            int[] sumCols, int[] qtyCols, String note, IntConsumer rowAction) {
 
         JDialog d = new JDialog(this, title, true);
         d.getContentPane().setBackground(BG);
@@ -2061,10 +2156,28 @@ if (smartAnswer != null) {
         table.setShowGrid(false);
         table.setIntercellSpacing(new Dimension(0, 0));
         table.setFillsViewportHeight(true);
-        table.setFocusable(false);
+        table.setFocusable(rowAction != null);
         table.setBackground(Color.WHITE);
         table.setDefaultRenderer(Object.class, new DetailRenderer(qtyCols));
         table.setRowSorter(new TableRowSorter<>(model));
+        if (rowAction != null) {
+            table.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            table.addMouseListener(new MouseAdapter() {
+                @Override public void mouseClicked(MouseEvent e) {
+                    if (e.getClickCount() == 2) {
+                        int viewRow = table.rowAtPoint(e.getPoint());
+                        if (viewRow >= 0) rowAction.accept(table.convertRowIndexToModel(viewRow));
+                    }
+                }
+            });
+            table.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "openTransaction");
+            table.getActionMap().put("openTransaction", new AbstractAction() {
+                @Override public void actionPerformed(ActionEvent e) {
+                    int viewRow = table.getSelectedRow();
+                    if (viewRow >= 0) rowAction.accept(table.convertRowIndexToModel(viewRow));
+                }
+            });
+        }
 
         JTableHeader th = table.getTableHeader();
         th.setReorderingAllowed(false);
