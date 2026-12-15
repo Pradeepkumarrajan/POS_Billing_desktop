@@ -240,7 +240,7 @@ public class BackupFrame extends JDialog {
     private void backupToChosenFile() {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("Save backup to (pen drive, D: drive, Google Drive folder...)");
-        fc.setSelectedFile(new java.io.File("BillingBuddy_Backup_"
+        fc.setSelectedFile(new java.io.File("PrixoBilling_Backup_"
                 + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm")) + ".zip"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         Path p = fc.getSelectedFile().toPath();
@@ -262,8 +262,8 @@ public class BackupFrame extends JDialog {
 
     private void restoreFromFile() {
         JFileChooser fc = new JFileChooser(folderField.getText());
-        fc.setDialogTitle("Choose a Billing Buddy backup (.zip)");
-        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Billing Buddy backup", "zip", "sql"));
+        fc.setDialogTitle("Choose a Prixo Billing backup (.zip)");
+        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Prixo Billing backup", "zip", "sql"));
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) restore(fc.getSelectedFile().toPath());
     }
 

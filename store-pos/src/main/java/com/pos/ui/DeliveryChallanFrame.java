@@ -39,7 +39,7 @@ public class DeliveryChallanFrame extends JFrame {
     private final JTable itemTable = new JTable(tableModel);
 
     public DeliveryChallanFrame() {
-        super("SmartPOS | Create Delivery Challan");
+        super("Prixo Billing | Create Delivery Challan");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1180, 790);
         setMinimumSize(new Dimension(1020, 700));

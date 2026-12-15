@@ -14,7 +14,7 @@ import java.util.UUID;
 public class ProductDao {
 
     private static final String COLS =
-            "id,name,barcode,sale_price,tax_percent,stock,unit";
+            "id,name,barcode,sale_price,tax_percent,stock,unit,pcs_per_box,box_price";
     
     
 public record StockAlert(
@@ -35,7 +35,9 @@ public record StockAlert(
                 new BigDecimal(rs.getString("sale_price")),
                 new BigDecimal(rs.getString("tax_percent")),
                 new BigDecimal(rs.getString("stock")),
-                rs.getString("unit")
+                rs.getString("unit"),
+                new BigDecimal(rs.getString("pcs_per_box")),
+                new BigDecimal(rs.getString("box_price"))
         );
     }
 
@@ -156,16 +158,32 @@ public record StockAlert(
             String unit
     ) throws SQLException {
 
+        insert(name, barcode, price, tax, stock, unit, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    // With box details: price = Nos rate, stock = total Nos
+    public String insert(
+            String name,
+            String barcode,
+            BigDecimal price,
+            BigDecimal tax,
+            BigDecimal stock,
+            String unit,
+            BigDecimal pcsPerBox,
+            BigDecimal boxPrice
+    ) throws SQLException {
+
+        String id = UUID.randomUUID().toString();
         String sql = """
                 INSERT INTO product
-                (id,name,barcode,sale_price,tax_percent,stock,unit,updated_at)
-                VALUES(?,?,?,?,?,?,?,?)
+                (id,name,barcode,sale_price,tax_percent,stock,unit,updated_at,pcs_per_box,box_price)
+                VALUES(?,?,?,?,?,?,?,?,?,?)
                 """;
 
         try (Connection c = Database.get();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
-            ps.setString(1, UUID.randomUUID().toString());
+            ps.setString(1, id);
             ps.setString(2, name);
             ps.setString(3,
                     barcode == null || barcode.isBlank()
@@ -176,11 +194,79 @@ public record StockAlert(
             ps.setString(7,
                     unit == null || unit.isBlank() ? "PCS" : unit);
             ps.setLong(8, System.currentTimeMillis());
+            ps.setString(9, pcsPerBox.toPlainString());
+            ps.setString(10, boxPrice.toPlainString());
 
             ps.executeUpdate();
         }
+        return id;
     }
     
+    /** Updates a product. newStock = null keeps the current stock (so running sales are not overwritten). */
+    public void update(String id, String name, String barcode, BigDecimal price, BigDecimal tax,
+                       BigDecimal newStock, String unit, BigDecimal pcsPerBox, BigDecimal boxPrice)
+            throws SQLException {
+        try (Connection c = Database.get()) {
+            c.setAutoCommit(false);
+            try {
+                if (pcsPerBox.signum() == 0) {
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "SELECT COUNT(*) FROM held_bill_item WHERE product_id = ? AND is_box = 1")) {
+                        ps.setString(1, id);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next() && rs.getInt(1) > 0)
+                                throw new IllegalStateException(
+                                        "This product is in a held bill as BOX. Finish or delete that bill first.");
+                        }
+                    }
+                }
+                long now = System.currentTimeMillis();
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE product SET name=?,barcode=?,sale_price=?,tax_percent=?,unit=?,"
+                        + "pcs_per_box=?,box_price=?,updated_at=? WHERE id=?")) {
+                    ps.setString(1, name);
+                    ps.setString(2, barcode == null || barcode.isBlank() ? null : barcode.trim());
+                    ps.setString(3, price.toPlainString());
+                    ps.setString(4, tax.toPlainString());
+                    ps.setString(5, unit);
+                    ps.setString(6, pcsPerBox.toPlainString());
+                    ps.setString(7, boxPrice.toPlainString());
+                    ps.setLong(8, now);
+                    ps.setString(9, id);
+                    ps.executeUpdate();
+                }
+                if (newStock != null) {
+                    BigDecimal old = BigDecimal.ZERO;
+                    try (PreparedStatement ps = c.prepareStatement("SELECT stock FROM product WHERE id=? FOR UPDATE")) {
+                        ps.setString(1, id);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next()) old = new BigDecimal(rs.getString(1));
+                        }
+                    }
+                    try (PreparedStatement ps = c.prepareStatement("UPDATE product SET stock=? WHERE id=?")) {
+                        ps.setString(1, newStock.toPlainString());
+                        ps.setString(2, id);
+                        ps.executeUpdate();
+                    }
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "INSERT INTO stock_movement(id,product_id,type,qty,ref_id,created_at) VALUES(?,?,?,?,?,?)")) {
+                        ps.setString(1, UUID.randomUUID().toString());
+                        ps.setString(2, id);
+                        ps.setString(3, "ADJUSTMENT");
+                        ps.setString(4, newStock.subtract(old).toPlainString());
+                        ps.setString(5, id);
+                        ps.setLong(6, now);
+                        ps.executeUpdate();
+                    }
+                }
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            }
+        }
+    }
+
     // =====================================================
     // LOW STOCK PRODUCTS
     // =====================================================

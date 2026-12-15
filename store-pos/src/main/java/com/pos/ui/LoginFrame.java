@@ -25,7 +25,7 @@ public class LoginFrame extends JFrame {
         System.setProperty("swing.aatext", "true");
     }
 
-    // ---------- Billing Buddy brand theme ----------
+    // ---------- Prixo Billing brand theme ----------
     private static final Color NAVY  = new Color(15, 29, 49);
     private static final Color TEAL  = new Color(0, 150, 143);
     private static final Color BG    = new Color(244, 247, 251);
@@ -46,13 +46,13 @@ public class LoginFrame extends JFrame {
     private final JLabel amcLbl = new JLabel(" ");
 
     public LoginFrame() {
-        super("Billing Buddy | Sign in");
+        super("Prixo Billing | Sign in");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1020, 660);
         setMinimumSize(new Dimension(860, 600));
         setLocationRelativeTo(null);
 
-        // Use the Billing Buddy mascot as the desktop window icon too.
+        // Use the Prixo Billing logo as the desktop window icon too.
         ImageIcon appIcon = createMascotIcon(128, 128);
         if (appIcon != null) {
             setIconImage(appIcon.getImage());
@@ -284,11 +284,11 @@ public class LoginFrame extends JFrame {
     }
 
     /**
-     * Loads /images/billing-buddy.png from src/main/resources and scales it smoothly.
+     * Loads /images/prixo-logo.png from src/main/resources and scales it smoothly.
      * Returns null when the resource is missing so the login screen can still open.
      */
     private ImageIcon createMascotIcon(int width, int height) {
-        java.net.URL imageUrl = getClass().getResource("/images/billing-buddy.png");
+        java.net.URL imageUrl = getClass().getResource("/images/prixo-logo.png");
         if (imageUrl == null) {
             return null;
         }
@@ -303,14 +303,14 @@ public class LoginFrame extends JFrame {
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setBorder(new EmptyBorder(56, 52, 40, 46));
 
-        // Billing Buddy rabbit mascot. Keep the image at the resource path noted below.
+        // Prixo Billing logo. Keep the image at the resource path noted below.
         ImageIcon mascotIcon = createMascotIcon(116, 116);
         JLabel logo;
         if (mascotIcon != null) {
             logo = new JLabel(mascotIcon);
         } else {
             // Friendly fallback if the image has not yet been copied into resources.
-            logo = new JLabel("BB", SwingConstants.CENTER);
+            logo = new JLabel("P", SwingConstants.CENTER);
             logo.setOpaque(true);
             logo.setBackground(TEAL);
             logo.setForeground(Color.WHITE);
@@ -324,7 +324,7 @@ public class LoginFrame extends JFrame {
 
         p.add(logo);
         p.add(Box.createVerticalStrut(18));
-        p.add(lbl("Billing Buddy", ui(Font.BOLD, 40), Color.WHITE));
+        p.add(lbl("Prixo Billing", ui(Font.BOLD, 40), Color.WHITE));
         p.add(Box.createVerticalStrut(8));
         p.add(lbl("Retail, billing & business management", ui(Font.PLAIN, 17), new Color(225, 238, 248)));
         p.add(Box.createVerticalStrut(44));

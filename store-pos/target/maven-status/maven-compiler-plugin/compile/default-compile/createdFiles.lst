@@ -75,6 +75,7 @@ com\pos\security\AmcService$Status.class
 com\pos\ui\InvoicePrinter$Layout.class
 com\pos\security\AmcService$Amc.class
 com\pos\dao\DeliveryChallanDao$DcDetails.class
+com\pos\ui\ProductFrame$7.class
 com\pos\dao\ReturnDao$BilledItem.class
 com\pos\ui\BillingFrame$2.class
 com\pos\dao\AccountDao$BillDue.class
@@ -131,6 +132,7 @@ com\pos\dao\ReturnDao$SupplierLine.class
 com\pos\ui\ProductFrame$StatChip.class
 com\pos\model\LedgerGroup.class
 com\pos\dao\ReportsDao$Range.class
+com\pos\ui\ProductFrame$8.class
 com\pos\ui\PurchaseManagementFrame$StatChip.class
 com\pos\dao\DashboardStatsDao$PeriodStats.class
 com\pos\ui\BillingFrame$Block.class
@@ -162,6 +164,7 @@ com\pos\ui\DeliveryChallanFrame$1.class
 com\pos\ui\InvoicePrinter$Btn$1.class
 com\pos\ui\MasterManagementFrame$1.class
 com\pos\ui\LoginFrame$6.class
+com\pos\ui\ProductFrame$6.class
 com\pos\ui\InvoiceReportFrame$2.class
 com\pos\dao\ShopLogoDao.class
 com\pos\ui\PurchaseManagementFrame$PurchaseHeaderRenderer.class
@@ -206,10 +209,12 @@ com\pos\dao\DeliveryChallanDao$DcRow.class
 com\pos\ui\BillingFrame$4.class
 com\pos\ui\DashboardFrame$3.class
 com\pos\ui\PurchaseManagementFrame$AppButton$1.class
+com\pos\ui\ReportsDashboardFrame$2.class
 com\pos\model\BillItem.class
 com\pos\ui\PurchaseManagementFrame$2.class
 com\pos\ui\LoginFrame$AppButton$1.class
 com\pos\ui\ReportsDashboardFrame$ReportView$1.class
+com\pos\ui\SalesReturnFrame.class
 com\pos\ui\BillingFrame.class
 com\pos\ui\InvoicePrinter$A4.class
 com\pos\ui\DashboardFrame$4.class
@@ -228,6 +233,7 @@ com\pos\ui\BillingFrame$SearchField$1.class
 com\pos\ui\ProductFrame$RoundField.class
 com\pos\service\BillCalculator$Totals.class
 com\pos\ui\DashboardFrame$7.class
+com\pos\ui\SalesReturnFrame$1.class
 com\pos\ui\UserManagementFrame$CellRenderer.class
 com\pos\ui\CustomerFrame$6.class
 com\pos\ui\DashboardFrame$10.class
@@ -238,6 +244,7 @@ com\pos\dao\ProductDao.class
 com\pos\security\AmcService.class
 com\pos\dao\InvoiceReportDao$InvoiceRow.class
 com\pos\ui\ShopSettingsFrame.class
+com\pos\ui\MasterManagementFrame$2.class
 com\pos\model\Product.class
 com\pos\ui\LedgerFrame$2.class
 com\pos\ui\PurchaseManagementFrame$PurchaseTableRenderer.class

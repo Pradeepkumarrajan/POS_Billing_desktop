@@ -71,7 +71,7 @@ public final class BackupService {
         p.setProperty("autoDaily", String.valueOf(s.autoDaily()));
         p.setProperty("keep", String.valueOf(s.keep()));
         try (OutputStream out = Files.newOutputStream(SETTINGS_FILE)) {
-            p.store(out, "Billing Buddy - backup settings");
+            p.store(out, "Prixo Billing - backup settings");
         }
     }
 
@@ -240,7 +240,7 @@ public final class BackupService {
     // RESTORE
     // =====================================================================
 
-    /** Checks that a file is a Billing Buddy backup and returns its header lines. */
+    /** Checks that a file is a Prixo Billing backup and returns its header lines. */
     public static List<String> inspect(Path file) throws IOException {
         List<String> head = new ArrayList<>();
         try (BufferedReader r = open(file)) {
@@ -251,7 +251,7 @@ public final class BackupService {
             }
         }
         if (head.isEmpty() || !("-- " + head.get(0)).equals(HEADER)) {
-            throw new IOException("This file is not a Billing Buddy backup.");
+            throw new IOException("This file is not a Prixo Billing backup.");
         }
         return head;
     }

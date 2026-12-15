@@ -38,13 +38,14 @@ public class HeldBillDao {
                     ps.executeUpdate();
                 }
                 try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO held_bill_item(id,held_id,product_id,qty,discount) VALUES(?,?,?,?,?)")) {
+                        "INSERT INTO held_bill_item(id,held_id,product_id,qty,discount,is_box) VALUES(?,?,?,?,?,?)")) {
                     for (BillItem it : items) {
                         ps.setString(1, UUID.randomUUID().toString());
                         ps.setString(2, id);
                         ps.setString(3, it.getProduct().id());
                         ps.setString(4, it.getQty().toPlainString());
                         ps.setString(5, it.getDiscount().toPlainString());
+                        ps.setBoolean(6, it.isBox());
                         ps.executeUpdate();
                     }
                 }
@@ -92,13 +93,13 @@ public class HeldBillDao {
                 List<BillItem> items = new ArrayList<>();
                 List<String> missing = new ArrayList<>();
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT product_id, qty, discount FROM held_bill_item WHERE held_id = ? ORDER BY seq")) {
+                        "SELECT product_id, qty, discount, is_box FROM held_bill_item WHERE held_id = ? ORDER BY seq")) {
                     ps.setString(1, heldId);
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {
                             Optional<Product> p = productDao.findById(rs.getString(1));
                             if (p.isPresent() && p.get().id() != null) {
-                                BillItem it = new BillItem(p.get(), new BigDecimal(rs.getString(2)));
+                                BillItem it = new BillItem(p.get(), new BigDecimal(rs.getString(2)), rs.getBoolean(4));
                                 it.setDiscount(new BigDecimal(rs.getString(3)));
                                 items.add(it);
                             } else missing.add(rs.getString(1));

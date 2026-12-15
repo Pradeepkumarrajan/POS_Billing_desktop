@@ -11,6 +11,18 @@ import javax.swing.*;
 
 public class App {
     public static void main(String[] args) {
+        // Prixo Billing icon on every window and dialog (title bar + taskbar)
+        java.net.URL iconUrl = App.class.getResource("/images/prixo-logo.png");
+        if (iconUrl != null) {
+            java.awt.Image icon = new javax.swing.ImageIcon(iconUrl).getImage();
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
+                if (e.getID() == java.awt.event.WindowEvent.WINDOW_OPENED
+                        && e.getSource() instanceof java.awt.Window w) {
+                    w.setIconImage(icon);
+                }
+            }, java.awt.AWTEvent.WINDOW_EVENT_MASK);
+        }
+
         UITheme.install();
 
         // Connect to MySQL; if that fails (first run, wrong password, server off) ask for the settings.
@@ -28,7 +40,7 @@ public class App {
         } catch (RuntimeException ex) {
             JOptionPane.showMessageDialog(null,
                     "Could not prepare the MySQL database:\n" + ex.getMessage(),
-                    "Billing Buddy", JOptionPane.ERROR_MESSAGE);
+                    "Prixo Billing", JOptionPane.ERROR_MESSAGE);
             System.exit(1);
         }
 

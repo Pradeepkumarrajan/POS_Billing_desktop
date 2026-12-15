@@ -55,7 +55,7 @@ private record BusinessTypeOption(String label, String code) {
     private boolean logoRemoved;
 
     public ShopSettingsFrame() {
-        super("Billing Buddy | Shop Settings");
+        super("Prixo Billing | Shop Settings");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(850, 860);
         setMinimumSize(new Dimension(760, 700));

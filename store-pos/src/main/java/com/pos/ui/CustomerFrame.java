@@ -28,7 +28,7 @@ import com.pos.security.Permission;
 
 public class CustomerFrame extends JFrame {
 
-    // ---------- theme (same as the other SmartPOS screens) ----------
+    // ---------- theme (same as the other Prixo Billing screens) ----------
     private static final Color NAVY  = new Color(15, 29, 49);
     private static final Color NAVY2 = new Color(24, 43, 68);
     private static final Color TEAL  = new Color(0, 150, 143);
@@ -117,7 +117,7 @@ public class CustomerFrame extends JFrame {
             return;
         }
 
-        setTitle("SmartPOS | Customer Management");
+        setTitle("Prixo Billing | Customer Management");
         setSize(1280, 820);
         setMinimumSize(new Dimension(1100, 720));
         setLocationRelativeTo(null);
@@ -395,7 +395,7 @@ public class CustomerFrame extends JFrame {
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
-        titles.add(lbl("SMARTPOS  /  ACCOUNTS", ui(Font.BOLD, 10), new Color(119, 200, 190)));
+        titles.add(lbl("PRIXO BILLING  /  ACCOUNTS", ui(Font.BOLD, 10), new Color(119, 200, 190)));
         titles.add(Box.createVerticalStrut(3));
         titles.add(lbl("Customer Management", ui(Font.BOLD, 23), Color.WHITE));
         titles.add(Box.createVerticalStrut(2));
@@ -911,7 +911,7 @@ public class CustomerFrame extends JFrame {
         messageLbl.setForeground(MUTED);
 
         footer.add(messageLbl, BorderLayout.WEST);
-        footer.add(lbl("SmartPOS  |  Customer Management", ui(Font.PLAIN, 11), new Color(148, 160, 176)),
+        footer.add(lbl("Prixo Billing  |  Customer Management", ui(Font.PLAIN, 11), new Color(148, 160, 176)),
                 BorderLayout.EAST);
         return footer;
     }
@@ -1205,7 +1205,7 @@ public class CustomerFrame extends JFrame {
         JOptionPane.showMessageDialog(
                 this,
                 "Operation failed:\n" + e.getMessage(),
-                "SmartPOS Error",
+                "Prixo Billing Error",
                 JOptionPane.ERROR_MESSAGE
         );
     }

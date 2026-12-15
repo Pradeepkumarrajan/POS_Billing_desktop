@@ -12,7 +12,7 @@ import java.util.Deque;
 import java.util.UUID;
 
 /**
- * MySQL database access for Billing Buddy.
+ * MySQL database access for Prixo Billing.
  *
  * - Connection settings come from {@link DbConfig} (~/.storepos/db.properties).
  * - The database is created automatically on first run (createDatabaseIfNotExist).
@@ -600,6 +600,16 @@ public final class Database {
             // =====================================
             // SEED DATA
             // =====================================
+            // Box / Nos selling
+            ensureColumn(c, "product", "pcs_per_box", "VARCHAR(40) NOT NULL DEFAULT '0'");
+            ensureColumn(c, "product", "box_price", "VARCHAR(40) NOT NULL DEFAULT '0'");
+            ensureColumn(c, "bill_item", "pack_size", "VARCHAR(40) NOT NULL DEFAULT '1'");
+            ensureColumn(c, "held_bill_item", "is_box", "TINYINT NOT NULL DEFAULT 0");
+
+            for (String col : new String[]{"group_id", "brand_id", "section_id", "rack_id"}) {
+                ensureColumn(c, "product", col, "VARCHAR(64)");
+            }
+
             seedLedgerGroups(c);
             seedIfEmpty(c);
 

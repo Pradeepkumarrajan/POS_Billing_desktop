@@ -90,7 +90,7 @@ public class BillingFrame extends JFrame {
     private BigDecimal billDiscount = BigDecimal.ZERO;
 
     public BillingFrame() {
-        super("SmartPOS | Billing");
+        super("Prixo Billing | Billing");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1240, 780);
         setMinimumSize(new Dimension(1100, 700));
@@ -319,7 +319,7 @@ public class BillingFrame extends JFrame {
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
-        titles.add(lbl("SmartPOS", ui(Font.BOLD, 18), Color.WHITE));
+        titles.add(lbl("Prixo Billing", ui(Font.BOLD, 18), Color.WHITE));
         titles.add(lbl("SALES BILLING", ui(Font.BOLD, 10), new Color(119, 151, 177)));
 
         JPanel brand = new JPanel(new BorderLayout(12, 0));
@@ -627,15 +627,31 @@ public class BillingFrame extends JFrame {
     }
 
     private void addProduct(Product p, BigDecimal qty) {
+        boolean box = false;
+        if (p.hasBox()) {
+            String[] opts = {
+                    "Nos  -  Rs." + p.salePrice().toPlainString(),
+                    "Box of " + p.pcsPerBox().stripTrailingZeros().toPlainString()
+                            + "  -  Rs." + p.boxPrice().toPlainString()
+            };
+            int ch = JOptionPane.showOptionDialog(this, "Sell " + p.name() + " as?", "Nos / Box",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
+            if (ch < 0) { status("Item not added"); return; }
+            box = ch == 1;
+        }
         BillItem existing = null;
         for (BillItem it : model.items) {
-            if (it.getProduct().id().equals(p.id())) { existing = it; break; }
+            if (it.getProduct().id().equals(p.id()) && it.isBox() == box) { existing = it; break; }
         }
-        BigDecimal newQty = qty;
-        if (existing != null) { existing.setQty(existing.getQty().add(qty)); newQty = existing.getQty(); }
-        else model.items.add(new BillItem(p, qty));
+        if (existing != null) existing.setQty(existing.getQty().add(qty));
+        else model.items.add(new BillItem(p, qty, box));
 
-        if (p.stock().compareTo(newQty) < 0) status("Warning: only " + p.stock().stripTrailingZeros().toPlainString() + " in stock for " + p.name());
+        BigDecimal needed = BigDecimal.ZERO;   // Nos + Box lines together
+        for (BillItem it : model.items) {
+            if (it.getProduct().id().equals(p.id())) needed = needed.add(it.getStockQty());
+        }
+
+        if (p.stock().compareTo(needed) < 0) status("Warning: only " + p.stock().stripTrailingZeros().toPlainString() + " in stock for " + p.name());
         else status("Added: " + p.name());
         refresh();
         int last = model.items.indexOf(existing != null ? existing : model.items.get(model.items.size() - 1));
@@ -1213,8 +1229,9 @@ private Ledger createCreditCustomer() throws Exception {
             BillItem it = items.get(r);
             return switch (c) {
                 case 0 -> r + 1;
-                case 1 -> it.getProduct().name();
-                case 2 -> it.getQty().stripTrailingZeros().toPlainString();
+                case 1 -> it.getName();
+                case 2 -> it.getQty().stripTrailingZeros().toPlainString()
+                        + (it.isBox() ? " BOX" : it.getProduct().hasBox() ? " NOS" : "");
                 case 3 -> it.getRate().toPlainString();
                 case 4 -> it.getTaxPercent().stripTrailingZeros().toPlainString();
                 default -> BillCalculator.lineTotal(it, TAX_INCLUSIVE).toPlainString();

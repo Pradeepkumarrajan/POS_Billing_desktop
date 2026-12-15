@@ -115,7 +115,7 @@ final class AccountsSection {
 
     private static void error(Component parent, Exception ex) {
         ex.printStackTrace();
-        JOptionPane.showMessageDialog(parent, ex.getMessage(), "SmartPOS", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(parent, ex.getMessage(), "Prixo Billing", JOptionPane.ERROR_MESSAGE);
     }
 
     // =====================================================================
@@ -548,7 +548,7 @@ final class AccountsSection {
         JDialog d = new JDialog(owner(parent), "Customer Accounts", Dialog.ModalityType.APPLICATION_MODAL);
         d.getContentPane().setBackground(BG);
         d.setLayout(new BorderLayout());
-        d.add(header("SMARTPOS  /  ACCOUNTS", "Customer Accounts",
+        d.add(header("PRIXO BILLING  /  ACCOUNTS", "Customer Accounts",
                 "Billed, paid and pending balance of every customer"), BorderLayout.NORTH);
 
         Field search = new Field("Search name, mobile or GSTIN...");
@@ -720,7 +720,7 @@ final class AccountsSection {
         JDialog d = new JDialog(owner(parent), "Payments Received", Dialog.ModalityType.APPLICATION_MODAL);
         d.getContentPane().setBackground(BG);
         d.setLayout(new BorderLayout());
-        d.add(header("SMARTPOS  /  ACCOUNTS", "Payments Received",
+        d.add(header("PRIXO BILLING  /  ACCOUNTS", "Payments Received",
                 "Latest customer payments (newest first)"), BorderLayout.NORTH);
 
         DefaultTableModel m = model(new String[]{"RECEIPT NO", "CUSTOMER", "AMOUNT", "MODE", "DATE & TIME"},
@@ -1090,7 +1090,7 @@ final class AccountsSection {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("Save Excel report");
         fc.setFileFilter(new FileNameExtensionFilter("Excel Workbook (*.xlsx)", "xlsx"));
-        fc.setSelectedFile(new File("SmartPOS_" + title.replaceAll("[^A-Za-z0-9]+", "_") + "_" + LocalDate.now() + ".xlsx"));
+        fc.setSelectedFile(new File("PrixoBilling_" + title.replaceAll("[^A-Za-z0-9]+", "_") + "_" + LocalDate.now() + ".xlsx"));
         if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return;
 
         File file = fc.getSelectedFile();
@@ -1105,7 +1105,7 @@ final class AccountsSection {
 
         String generated = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"));
         try {
-            DashboardFrame.XlsxWriter.write(file, title, "SmartPOS - " + title,
+            DashboardFrame.XlsxWriter.write(file, title, "Prixo Billing - " + title,
                     subtitle + "     |     Generated: " + generated, heads, rows, totals);
             int open = JOptionPane.showConfirmDialog(parent,
                     "Excel file saved:\n" + file.getAbsolutePath() + "\n\nOpen it now?",

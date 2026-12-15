@@ -63,7 +63,7 @@ public class DashboardFrame extends JFrame {
     private final BuddyEngine buddyEngine = new BuddyEngine();
 
     public DashboardFrame() {
-       super("Billing Buddy | Dashboard");
+       super("Prixo Billing | Dashboard");
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1320, 850);
@@ -366,7 +366,7 @@ public class DashboardFrame extends JFrame {
         Block brand = new Block(new BorderLayout(10, 0));
         brand.setBorder(new EmptyBorder(0, 4, 0, 0));
 ImageIcon logoIcon = new ImageIcon(
-    getClass().getResource("/images/billing-buddy.png")
+    getClass().getResource("/images/prixo-logo.png")
 );
 
 Image scaled = logoIcon.getImage()
@@ -375,9 +375,9 @@ Image scaled = logoIcon.getImage()
 JLabel mark = new JLabel(new ImageIcon(scaled));
         mark.setForeground(Color.WHITE);
         mark.setFont(ui(Font.BOLD, 20));
-        mark.setPreferredSize(new Dimension(38, 38));
+        mark.setPreferredSize(new Dimension(44, 44));
 
-        JLabel logo = new JLabel("Billing Buddy");
+        JLabel logo = new JLabel("Prixo Billing");
         logo.setForeground(Color.WHITE);
         logo.setFont(ui(Font.BOLD, 21));
 
@@ -400,7 +400,8 @@ JLabel mark = new JLabel(new ImageIcon(scaled));
         
                 addModule(side, "▣", "SALES", true,
                 new Object[]{"▤", "Sales Billing", Permission.SALES_BILLING, (Runnable) this::openBilling},
-                new Object[]{"▧", "Invoice Reports", Permission.INVOICE_REPORTS, (Runnable) this::openInvoiceReports});
+                new Object[]{"▧", "Invoice Reports", Permission.INVOICE_REPORTS, (Runnable) this::openInvoiceReports},
+                new Object[]{"↩", "Sales Returns", Permission.SALES_RETURNS, (Runnable) this::openSalesReturns});
 
         addModule(side, "▦", "INVENTORY", false,
                 new Object[]{"□", "Products", Permission.PRODUCTS, (Runnable) this::openProducts},
@@ -862,6 +863,12 @@ private JPanel mainContent() {
                 snapshot.topProducts()));
 
         page.add(activity);
+        page.add(Box.createVerticalStrut(16));
+
+        Block byMaster = new Block(new GridLayout(1, 2, 16, 0));
+        byMaster.add(buildSalesByPanel("SALES BY GROUP · THIS MONTH", "GROUP", 0, monthStart, today));
+        byMaster.add(buildSalesByPanel("SALES BY BRAND · THIS MONTH", "BRAND", 1, monthStart, today));
+        page.add(byMaster);
         page.add(Box.createVerticalStrut(26));
     }
 
@@ -1035,7 +1042,7 @@ private JPanel mainContent() {
 
     // ---------- FOOTER ----------
     page.add(lbl(
-            "Billing Buddy  •  Retail management workspace",
+            "Prixo Billing  •  Retail management workspace",
             ui(Font.PLAIN, 11),
             new Color(148, 160, 176)));
 
@@ -1056,7 +1063,7 @@ private JPanel mainContent() {
     outer.add(scroll, BorderLayout.CENTER);
 
     // =====================================================
-    // BILLING BUDDY CHAT BUTTON
+    // PRIXO BILLING CHAT BUTTON
     // =====================================================
 
     JPanel chatBar = new JPanel(
@@ -1065,11 +1072,11 @@ private JPanel mainContent() {
     chatBar.setOpaque(true);
     chatBar.setBackground(BG);
 
-    JButton chatButton = new JButton("Chat with Buddy");
+    JButton chatButton = new JButton("Chat with Prixo");
 
     // ---------- RABBIT IMAGE ----------
     java.net.URL rabbitUrl =
-            getClass().getResource("/images/billing-buddy.png");
+            getClass().getResource("/images/prixo-logo.png");
 
     if (rabbitUrl != null) {
 
@@ -1087,7 +1094,7 @@ private JPanel mainContent() {
     } else {
 
         // Fallback if image is missing
-        chatButton.setText("🐰  Chat with Buddy");
+        chatButton.setText("Chat with Prixo");
     }
 
     // ---------- BUTTON DESIGN ----------
@@ -1342,6 +1349,41 @@ private JPanel mainContent() {
         return panel;
     }
 
+    /** column: 0 = group, 1 = brand in the Group / Brand Sales report. */
+    private JPanel buildSalesByPanel(String title, String heading, int column, LocalDate from, LocalDate to) {
+        RoundedPanel panel = new RoundedPanel(16, Color.WHITE);
+        panel.setLayout(new BorderLayout(0, 10));
+        panel.setBorder(new EmptyBorder(12, 14, 16, 14));
+        panel.add(panelHead(title, "Open reports", this::openReports), BorderLayout.NORTH);
+
+        java.util.Map<String, java.math.BigDecimal> totals = new java.util.HashMap<>();
+        try {
+            var report = new com.pos.dao.ReportsDao().load(
+                    com.pos.dao.ReportsDao.ReportType.GROUP_BRAND_SALES, from, to);
+            for (Object[] row : report.rows()) {
+                totals.merge(String.valueOf(row[column]),
+                        new java.math.BigDecimal(String.valueOf(row[4])), java.math.BigDecimal::add);
+            }
+        } catch (RuntimeException ex) {
+            ex.printStackTrace();
+            panel.add(emptyLabel("Could not load sales figures."), BorderLayout.CENTER);
+            return panel;
+        }
+        if (totals.isEmpty()) {
+            panel.add(emptyLabel("No sales recorded this month."), BorderLayout.CENTER);
+            return panel;
+        }
+        var sorted = new java.util.ArrayList<>(totals.entrySet());
+        sorted.sort((a, b) -> b.getValue().compareTo(a.getValue()));
+        Object[][] data = new Object[Math.min(8, sorted.size())][2];
+        for (int i = 0; i < data.length; i++) {
+            data[i][0] = sorted.get(i).getKey();
+            data[i][1] = money(sorted.get(i).getValue());
+        }
+        panel.add(tableView(new String[]{heading, "SALES"}, data, 1), BorderLayout.CENTER);
+        return panel;
+    }
+
     private JLabel emptyLabel(String text) {
         JLabel label = new JLabel(text);
         label.setForeground(MUTED);
@@ -1428,7 +1470,7 @@ private JPanel mainContent() {
     
     
     // =====================================================================
-    // BILLING BUDDY - FLOATING CHATBOT
+    // PRIXO BILLING - FLOATING CHATBOT
     // =====================================================================
 
    
@@ -1440,7 +1482,7 @@ private void openBuddyChat() {
         return;
     }
 
-    chatDialog = new JDialog(this, "Billing Buddy Assistant", false);
+    chatDialog = new JDialog(this, "Prixo Billing Assistant", false);
     chatDialog.setSize(410, 580);
     chatDialog.setMinimumSize(new Dimension(360, 480));
     chatDialog.setLayout(new BorderLayout());
@@ -1455,7 +1497,7 @@ private void openBuddyChat() {
     JLabel rabbitLabel;
 
     java.net.URL rabbitUrl =
-            getClass().getResource("/images/billing-buddy.png");
+            getClass().getResource("/images/prixo-logo.png");
 
     if (rabbitUrl != null) {
 
@@ -1469,7 +1511,7 @@ private void openBuddyChat() {
     } else {
 
         // Fallback if image is not found
-        rabbitLabel = new JLabel("🐰");
+        rabbitLabel = new JLabel("P");
         rabbitLabel.setFont(ui(Font.PLAIN, 35));
         rabbitLabel.setForeground(Color.WHITE);
     }
@@ -1483,7 +1525,7 @@ private void openBuddyChat() {
     headerText.setLayout(new BoxLayout(headerText, BoxLayout.Y_AXIS));
 
     JLabel title = lbl(
-            "Billing Buddy",
+            "Prixo Billing",
             ui(Font.BOLD, 19),
             Color.WHITE
     );
@@ -1578,7 +1620,7 @@ private void openBuddyChat() {
     // ================= INITIAL MESSAGE =================
     appendBuddyMessage(chatArea,
             "Hello " + user.fullName() + "! 👋\n\n"
-            + "I'm Buddy, your Billing Buddy assistant.\n\n"
+            + "I'm your Prixo Billing assistant.\n\n"
             + "You can ask me:\n"
             + "• Today's sales\n"
             + "• Weekly sales\n"
@@ -1639,7 +1681,7 @@ private void openBuddyChat() {
 
     private void appendBuddyMessage(JTextArea area, String message) {
 
-        area.append("\n\nBUDDY:\n");
+        area.append("\n\nPRIXO:\n");
         area.append(message);
         area.append("\n");
         area.setCaretPosition(area.getDocument().getLength());
@@ -1662,7 +1704,7 @@ if (smartAnswer != null) {
 
         if (q.matches(".*\\b(hi|hello|hey|vanakkam)\\b.*")) {
             return "Hello buddy! 😊\n\n"
-                    + "Welcome to Billing Buddy!\n"
+                    + "Welcome to Prixo Billing!\n"
                     + "What business information do you need?";
         }
 
@@ -2029,7 +2071,7 @@ if (smartAnswer != null) {
         d.getContentPane().setBackground(BG);
         JPanel header = new JPanel(); header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setBackground(NAVY); header.setBorder(new EmptyBorder(16, 22, 16, 22));
-        header.add(lbl("BILLING BUDDY  /  TRANSACTION DETAILS", ui(Font.BOLD, 10), new Color(119, 200, 190)));
+        header.add(lbl("PRIXO BILLING  /  TRANSACTION DETAILS", ui(Font.BOLD, 10), new Color(119, 200, 190)));
         header.add(Box.createVerticalStrut(5));
         header.add(lbl(title, ui(Font.BOLD, 21), Color.WHITE));
         header.add(Box.createVerticalStrut(3));
@@ -2097,7 +2139,7 @@ if (smartAnswer != null) {
         JPanel ht = new JPanel();
         ht.setOpaque(false);
         ht.setLayout(new BoxLayout(ht, BoxLayout.Y_AXIS));
-        ht.add(lbl("SMARTPOS  /  DASHBOARD", ui(Font.BOLD, 10), new Color(119, 200, 190)));
+        ht.add(lbl("PRIXO BILLING  /  DASHBOARD", ui(Font.BOLD, 10), new Color(119, 200, 190)));
         ht.add(Box.createVerticalStrut(3));
         ht.add(lbl(title, ui(Font.BOLD, 22), Color.WHITE));
         ht.add(Box.createVerticalStrut(2));
@@ -2307,7 +2349,7 @@ if (smartAnswer != null) {
         fc.setDialogTitle("Save Excel report");
         fc.setFileFilter(new FileNameExtensionFilter("Excel Workbook (*.xlsx)", "xlsx"));
         String safe = title.replaceAll("[^A-Za-z0-9]+", "_");
-        fc.setSelectedFile(new File("SmartPOS_" + safe + "_" + LocalDate.now() + ".xlsx"));
+        fc.setSelectedFile(new File("PrixoBilling_" + safe + "_" + LocalDate.now() + ".xlsx"));
         if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return;
 
         File file = fc.getSelectedFile();
@@ -2335,7 +2377,7 @@ if (smartAnswer != null) {
 
         String generated = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"));
         try {
-            XlsxWriter.write(file, title, "SmartPOS - " + title,
+            XlsxWriter.write(file, title, "Prixo Billing - " + title,
                     subtitle + "     |     Generated: " + generated, heads, rows, totals);
 
             int open = JOptionPane.showConfirmDialog(parent,
@@ -2626,6 +2668,13 @@ if (smartAnswer != null) {
     private void openBackup() {
         if (!requireAdmin("Backup & Restore")) return;
         new BackupFrame(this).setVisible(true);
+    }
+
+    private void openSalesReturns() {
+        if (!require(Permission.SALES_RETURNS, "Sales Returns")) return;
+        SalesReturnFrame frame = new SalesReturnFrame();
+        frame.setLocationRelativeTo(this);
+        frame.setVisible(true);
     }
 
     private void openInvoiceReports() {

@@ -64,7 +64,7 @@ public class PurchaseManagementFrame extends JFrame {
 
     public PurchaseManagementFrame() {
 
-        super("SmartPOS | Purchase Management");
+        super("Prixo Billing | Purchase Management");
 
         if (UserSession.current() == null ||
                 !UserSession.current().isAdmin()) {
@@ -332,7 +332,7 @@ public class PurchaseManagementFrame extends JFrame {
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
 
-        titles.add(lbl("SMARTPOS  /  INVENTORY", Font.BOLD, 10,
+        titles.add(lbl("PRIXO BILLING  /  INVENTORY", Font.BOLD, 10,
                 new Color(119, 200, 190)));
 
         titles.add(Box.createVerticalStrut(3));
@@ -618,7 +618,7 @@ public class PurchaseManagementFrame extends JFrame {
         footer.add(status, BorderLayout.WEST);
 
         footer.add(
-                lbl("SmartPOS  |  Purchase Management",
+                lbl("Prixo Billing  |  Purchase Management",
                         Font.PLAIN, 11, new Color(148, 160, 176)),
                 BorderLayout.EAST
         );

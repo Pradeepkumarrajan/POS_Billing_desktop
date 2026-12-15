@@ -154,7 +154,7 @@ public class InvoiceReportFrame extends JFrame {
     };
 
     public InvoiceReportFrame() {
-        super("SmartPOS | Invoice Reports");
+        super("Prixo Billing | Invoice Reports");
         loadSettings();
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1300, 810);
@@ -378,7 +378,7 @@ public class InvoiceReportFrame extends JFrame {
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
-        titles.add(lbl("SMARTPOS  /  SALES", ui(Font.BOLD, 10), new Color(119, 200, 190)));
+        titles.add(lbl("PRIXO BILLING  /  SALES", ui(Font.BOLD, 10), new Color(119, 200, 190)));
         titles.add(Box.createVerticalStrut(3));
         titles.add(lbl("Invoice Reports", ui(Font.BOLD, 23), Color.WHITE));
         titles.add(Box.createVerticalStrut(2));
@@ -1364,7 +1364,7 @@ public class InvoiceReportFrame extends JFrame {
     private boolean doPrint(ReportPrintable printable, PageFormat pf) {
         try {
             PrinterJob job = PrinterJob.getPrinterJob();
-            job.setJobName("SmartPOS - " + reportTitle);
+            job.setJobName("Prixo Billing - " + reportTitle);
             PageFormat fmt = job.validatePage(pf);
             job.setPrintable(printable, fmt);
             if (job.printDialog()) {
@@ -1468,7 +1468,7 @@ public class InvoiceReportFrame extends JFrame {
             if (pageIndex == 0) {
                 g2.setFont(new Font("SansSerif", Font.BOLD, 11));
                 g2.setColor(P_TEAL);
-                g2.drawString("SmartPOS", 0, 12);
+                g2.drawString("Prixo Billing", 0, 12);
 
                 g2.setFont(new Font("SansSerif", Font.PLAIN, 8));
                 g2.setColor(P_GRAY);
@@ -1509,7 +1509,7 @@ public class InvoiceReportFrame extends JFrame {
             } else {
                 g2.setFont(new Font("SansSerif", Font.BOLD, 10));
                 g2.setColor(new Color(25, 35, 50));
-                g2.drawString("SmartPOS  -  " + title + " (continued)", 0, 14);
+                g2.drawString("Prixo Billing  -  " + title + " (continued)", 0, 14);
                 g2.setColor(P_LINE);
                 g2.drawLine(0, 22, (int) w, 22);
                 top = NEXT_TOP;
@@ -1567,7 +1567,7 @@ public class InvoiceReportFrame extends JFrame {
             g2.drawLine(0, (int) (h - FOOTER + 8), (int) w, (int) (h - FOOTER + 8));
             g2.setFont(new Font("SansSerif", Font.PLAIN, 8));
             g2.setColor(P_GRAY);
-            g2.drawString("SmartPOS  |  " + title + "  |  Amounts in Rs.", 0, (float) (h - 6));
+            g2.drawString("Prixo Billing  |  " + title + "  |  Amounts in Rs.", 0, (float) (h - 6));
             String pg = "Page " + (pageIndex + 1) + " of " + pages;
             g2.drawString(pg, (float) (w - g2.getFontMetrics().stringWidth(pg)), (float) (h - 6));
 
@@ -1630,7 +1630,7 @@ public class InvoiceReportFrame extends JFrame {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("Save Excel report");
         fc.setFileFilter(new FileNameExtensionFilter("Excel Workbook (*.xlsx)", "xlsx"));
-        fc.setSelectedFile(new File("SmartPOS_Invoice_Report_" + LocalDate.now() + ".xlsx"));
+        fc.setSelectedFile(new File("PrixoBilling_Invoice_Report_" + LocalDate.now() + ".xlsx"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         File file = fc.getSelectedFile();
         if (!file.getName().toLowerCase().endsWith(".xlsx")) {
@@ -1668,7 +1668,7 @@ public class InvoiceReportFrame extends JFrame {
                 + "     |     Payment: " + statusBox.getSelectedItem()
                 + "     |     Generated: " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"));
         try {
-            DashboardFrame.XlsxWriter.write(file, "Invoice Report", "SmartPOS - " + reportTitle,
+            DashboardFrame.XlsxWriter.write(file, "Invoice Report", "Prixo Billing - " + reportTitle,
                     subtitle, heads, rows, totals);
             int open = JOptionPane.showConfirmDialog(this,
                     "Excel file saved:\n" + file.getAbsolutePath() + "\n\nOpen it now?",

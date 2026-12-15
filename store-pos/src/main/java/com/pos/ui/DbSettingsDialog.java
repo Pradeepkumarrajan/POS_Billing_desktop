@@ -22,7 +22,7 @@ public class DbSettingsDialog extends JDialog {
     private boolean saved;
 
     public DbSettingsDialog(Window owner, String problem) {
-        super(owner, "Billing Buddy | MySQL Database Connection", ModalityType.APPLICATION_MODAL);
+        super(owner, "Prixo Billing | MySQL Database Connection", ModalityType.APPLICATION_MODAL);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         DbConfig c = Database.config();
@@ -36,7 +36,7 @@ public class DbSettingsDialog extends JDialog {
         root.setBorder(new EmptyBorder(18, 20, 16, 20));
         root.setBackground(UITheme.CANVAS);
         root.add(UITheme.pageHeader("MySQL Database Connection",
-                "Billing Buddy stores all data in MySQL. Enter the server details."), BorderLayout.NORTH);
+                "Prixo Billing stores all data in MySQL. Enter the server details."), BorderLayout.NORTH);
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setBackground(Color.WHITE);

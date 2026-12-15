@@ -1,4 +1,4 @@
-# Billing Buddy (SmartPOS) - MySQL edition
+# Prixo Billing (Prixo Billing) - MySQL edition
 
 Java Swing desktop POS. All data is stored in **MySQL** (SQLite is no longer used).
 

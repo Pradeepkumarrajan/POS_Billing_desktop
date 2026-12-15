@@ -56,6 +56,19 @@ public class ProductFrame extends JFrame {
     private final RoundField price   = new RoundField("0.00");
     private final RoundField tax     = new RoundField("0");
     private final RoundField stock   = new RoundField("0");
+    private final RoundField perBox  = new RoundField("e.g. 10");
+    private final RoundField nosRate = new RoundField("0.00");
+    private final JPanel boxRow = new JPanel(new GridBagLayout());
+    private final java.util.List<Product> rows = new java.util.ArrayList<>();   // same order as table model
+    private Product editing;          // null = adding a new product
+    private String loadedStock = "";
+    private final JLabel formTitle = lbl("ADD NEW PRODUCT", ui(Font.BOLD, 11), MUTED);
+    private final JLabel boxHint = lbl("", ui(Font.PLAIN, 12), MUTED);
+    private final AppButton saveBtn = new AppButton("+  Save Product", Kind.PRIMARY);
+    private final com.pos.dao.MasterDataDao masterDao = new com.pos.dao.MasterDataDao();
+    // order: group, brand, section, rack, tax (same as MasterDataDao.Type)
+    private final java.util.List<JComboBox<com.pos.dao.MasterDataDao.Entry>> masters = new java.util.ArrayList<>();
+    private boolean loadingMasters;
     private final RoundField search  = new RoundField("Search name or barcode...");
 
     private final JLabel message = new JLabel("Ready");
@@ -68,7 +81,7 @@ public class ProductFrame extends JFrame {
 
     public ProductFrame() {
 
-        super("SmartPOS | Product Master");
+        super("Prixo Billing | Product Master");
 
                 if (UserSession.current() == null
                 || !UserSession.current().can(Permission.PRODUCTS)) {
@@ -307,7 +320,7 @@ unit.setPreferredSize(new Dimension(100, 40));
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
-        titles.add(lbl("SMARTPOS  /  INVENTORY", ui(Font.BOLD, 10), new Color(119, 200, 190)));
+        titles.add(lbl("PRIXO BILLING  /  INVENTORY", ui(Font.BOLD, 10), new Color(119, 200, 190)));
         titles.add(Box.createVerticalStrut(3));
         titles.add(lbl("Product Master", ui(Font.BOLD, 23), Color.WHITE));
         titles.add(Box.createVerticalStrut(2));
@@ -356,7 +369,7 @@ unit.setPreferredSize(new Dimension(100, 40));
 
         JPanel heading = new JPanel(new BorderLayout());
         heading.setOpaque(false);
-        heading.add(lbl("ADD NEW PRODUCT", ui(Font.BOLD, 11), MUTED), BorderLayout.WEST);
+        heading.add(formTitle, BorderLayout.WEST);
         heading.add(lbl("* Required fields   |   Enter = Save   |   Esc = Clear",
                 ui(Font.PLAIN, 11), new Color(148, 160, 176)), BorderLayout.EAST);
 
@@ -376,14 +389,13 @@ addFieldToRow(row, gbc, 4, "Unit *", unit, 0.9);
 addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
 
         AppButton clear = new AppButton("Clear", Kind.SOFT);
-        AppButton save = new AppButton("+  Save Product", Kind.PRIMARY);
         clear.addActionListener(e -> clearForm());
-        save.addActionListener(e -> addProduct());
+        saveBtn.addActionListener(e -> addProduct());
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(clear);
-        buttons.add(save);
+        buttons.add(saveBtn);
 
         gbc.gridx = 5;
         gbc.weightx = 0;
@@ -393,6 +405,29 @@ addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
 
         card.add(heading, BorderLayout.NORTH);
         card.add(row, BorderLayout.CENTER);
+
+        // extra fields, visible only when Unit = BOX (price field becomes Box rate)
+        boxRow.setOpaque(false);
+        GridBagConstraints bc = new GridBagConstraints();
+        bc.gridy = 0;
+        addFieldToRow(boxRow, bc, 0, "Nos per Box *", perBox, 1.0);
+        addFieldToRow(boxRow, bc, 1, "Rate per Nos (\u20B9) *", nosRate, 1.0);
+        bc.gridx = 2;
+        bc.weightx = 3.0;
+        boxHint.setText("Sale Price = 1 box rate   |   Opening Stock = no. of boxes");
+        boxRow.add(boxHint, bc);
+        boxRow.setVisible(false);
+        JPanel south = new JPanel(new BorderLayout(0, 8));
+        south.setOpaque(false);
+        south.add(buildMasterRow(), BorderLayout.NORTH);
+        south.add(boxRow, BorderLayout.SOUTH);
+        card.add(south, BorderLayout.SOUTH);
+
+        unit.addActionListener(e -> {
+            boxRow.setVisible("BOX".equals(unit.getSelectedItem()));
+            card.revalidate();
+            card.repaint();
+        });
         return card;
     }
 
@@ -459,10 +494,13 @@ addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
         search.setToolTipText("Search product name or barcode");
         AppButton refresh = new AppButton("Refresh", Kind.SOFT);
         refresh.addActionListener(e -> loadProducts());
+        AppButton edit = new AppButton("Edit Selected", Kind.SOFT);
+        edit.addActionListener(e -> startEdit());
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         right.setOpaque(false);
         right.add(search);
+        right.add(edit);
         right.add(refresh);
 
         toolbar.add(left, BorderLayout.WEST);
@@ -497,6 +535,12 @@ addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
         table.setIntercellSpacing(new Dimension(0, 0));
         table.setFillsViewportHeight(true);
         table.setFocusable(false);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && table.rowAtPoint(e.getPoint()) >= 0) startEdit();
+            }
+        });
 
         JTableHeader header = table.getTableHeader();
         header.setPreferredSize(new Dimension(0, 38));
@@ -571,7 +615,7 @@ private static int alignFor(int col) {
     private static class ProductTableRenderer extends DefaultTableCellRenderer {
         @Override public Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
                                                                  boolean focused, int row, int column) {
-            super.getTableCellRendererComponent(t, value, false, false, row, column);
+            super.getTableCellRendererComponent(t, value, selected, false, row, column);
 
             setHorizontalAlignment(alignFor(column));
             setBorder(BorderFactory.createCompoundBorder(
@@ -616,7 +660,7 @@ private static int alignFor(int col) {
         message.setForeground(MUTED);
 
         footer.add(message, BorderLayout.WEST);
-        footer.add(lbl("SmartPOS  |  Inventory Management", ui(Font.PLAIN, 11), new Color(148, 160, 176)),
+        footer.add(lbl("Prixo Billing  |  Inventory Management", ui(Font.PLAIN, 11), new Color(148, 160, 176)),
                 BorderLayout.EAST);
         return footer;
     }
@@ -628,6 +672,7 @@ private static int alignFor(int col) {
     private void loadProducts() {
 
         model.setRowCount(0);
+        rows.clear();
 
         try {
             int outOfStock = 0;
@@ -635,13 +680,17 @@ private static int alignFor(int col) {
             for (Product p : dao.all()) {
 
                 if (p.stock().signum() <= 0) outOfStock++;
+                rows.add(p);
 
               model.addRow(new Object[]{
         p.name(),
         p.barcode(),
         "₹ " + p.salePrice().toPlainString(),
         p.taxPercent().stripTrailingZeros().toPlainString() + "%",
-        p.unit(),
+        p.hasBox()
+                ? p.unit() + " | Box " + p.pcsPerBox().stripTrailingZeros().toPlainString()
+                        + " = \u20B9" + p.boxPrice().toPlainString()
+                : p.unit(),
         p.stock().stripTrailingZeros().toPlainString()
 });
             }
@@ -683,21 +732,45 @@ private static int alignFor(int col) {
             BigDecimal taxValue = new BigDecimal(tax.getText().trim());
             BigDecimal stockValue = new BigDecimal(stock.getText().trim());
 
-            if (salePrice.signum() < 0 || taxValue.signum() < 0 || stockValue.signum() < 0) {
+            // an existing product may already have negative stock; only check it if it was changed
+            boolean stockChanged = editing == null || !stock.getText().trim().equals(loadedStock);
+
+            if (salePrice.signum() < 0 || taxValue.signum() < 0 || (stockChanged && stockValue.signum() < 0)) {
                 showMessage("Price, tax and stock cannot be negative", ERR);
                 return;
             }
 
             String selectedUnit = String.valueOf(unit.getSelectedItem());
 
-dao.insert(
-        productName,
-        productBarcode,
-        salePrice,
-        taxValue,
-        stockValue,
-        selectedUnit
-);
+            BigDecimal pcs = BigDecimal.ZERO;
+            BigDecimal boxPrice = BigDecimal.ZERO;
+
+            if ("BOX".equals(selectedUnit)) {
+                pcs = new BigDecimal(perBox.getText().trim());
+                BigDecimal rate = new BigDecimal(nosRate.getText().trim());
+                if (pcs.signum() <= 0 || pcs.stripTrailingZeros().scale() > 0 || rate.signum() < 0) {
+                    showMessage("Enter a whole number for Nos per box and a valid Nos rate", ERR);
+                    return;
+                }
+                boxPrice = salePrice;                      // Sale Price field = box rate
+                salePrice = rate;                          // base rate = per Nos
+                if (editing == null) stockValue = stockValue.multiply(pcs);   // edit mode already shows Nos
+                selectedUnit = "NOS";
+            }
+
+            if (editing != null) {
+                dao.update(editing.id(), productName, productBarcode, salePrice, taxValue,
+                        stockChanged ? stockValue : null, selectedUnit, pcs, boxPrice);
+                masterDao.assign(editing.id(), masterIds());
+                clearForm();
+                loadProducts();
+                showMessage("Product updated successfully!", TEAL);
+                return;
+            }
+
+            String newId = dao.insert(productName, productBarcode, salePrice, taxValue, stockValue,
+                    selectedUnit, pcs, boxPrice);
+            masterDao.assign(newId, masterIds());
 
             showMessage("Product saved successfully!", TEAL);
 
@@ -707,12 +780,134 @@ dao.insert(
 
         } catch (NumberFormatException ex) {
             showMessage("Enter valid numeric values", ERR);
+        } catch (IllegalStateException ex) {
+            showMessage(ex.getMessage(), ERR);
         } catch (SQLException ex) {
             showMessage("Unable to save. Check barcode uniqueness.", ERR);
         }
     }
 
+    private void startEdit() {
+        int view = table.getSelectedRow();
+        if (view < 0) { showMessage("Select a product to edit", ERR); return; }
+        Product p = rows.get(table.convertRowIndexToModel(view));
+        editing = p;
+
+        name.setText(p.name());
+        barcode.setText(p.barcode() == null ? "" : p.barcode());
+        tax.setText(p.taxPercent().toPlainString());
+        price.setText((p.hasBox() ? p.boxPrice() : p.salePrice()).toPlainString());
+        perBox.setText(p.hasBox() ? p.pcsPerBox().stripTrailingZeros().toPlainString() : "");
+        nosRate.setText(p.hasBox() ? p.salePrice().toPlainString() : "");
+        loadedStock = p.stock().stripTrailingZeros().toPlainString();
+        stock.setText(loadedStock);
+
+        String u = p.hasBox() ? "BOX" : p.unit();
+        if (((DefaultComboBoxModel<String>) unit.getModel()).getIndexOf(u) < 0) unit.addItem(u);
+        unit.setSelectedItem(u);
+
+        try {
+            var links = masterDao.linked(p.id());
+            for (int i = 0; i < 4; i++) select(masters.get(i), links[i]);
+            masters.get(4).setSelectedIndex(0);
+        } catch (SQLException ex) {
+            showMessage(ex.getMessage(), ERR);
+            editing = null;            // do not risk overwriting the links
+            return;
+        }
+
+        setFormMode("EDIT PRODUCT  -  " + p.name(), "Update Product", "Stock (Nos / units)",
+                "Sale Price = 1 box rate   |   Stock = total Nos (not boxes)");
+        name.requestFocusInWindow();
+        showMessage("Editing: " + p.name() + "   (Esc to cancel)", TEAL);
+    }
+
+    private void setFormMode(String title, String button, String stockLabel, String hint) {
+        formTitle.setText(title);
+        saveBtn.setText(button);
+        boxHint.setText(hint);
+        Container cell = stock.getParent();
+        BorderLayout layout = (BorderLayout) cell.getLayout();
+        ((JLabel) layout.getLayoutComponent(BorderLayout.NORTH)).setText(stockLabel);
+    }
+
+    private JPanel buildMasterRow() {
+        JPanel row = new JPanel(new GridBagLayout());
+        row.setOpaque(false);
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridy = 0;
+        g.fill = GridBagConstraints.HORIZONTAL;
+        com.pos.dao.MasterDataDao.Type[] types = com.pos.dao.MasterDataDao.Type.values();
+        for (int i = 0; i < types.length; i++) {
+            JComboBox<com.pos.dao.MasterDataDao.Entry> box = new JComboBox<>();
+            box.setRenderer(new DefaultListCellRenderer() {
+                @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                        int index, boolean selected, boolean focus) {
+                    super.getListCellRendererComponent(list, value, index, selected, focus);
+                    setText(value instanceof com.pos.dao.MasterDataDao.Entry e ? e.name() : "-- None --");
+                    return this;
+                }
+            });
+            masters.add(box);
+            addFieldToRow(row, g, i, types[i].label, box, 1.0);
+        }
+        JComboBox<com.pos.dao.MasterDataDao.Entry> taxBox = masters.get(4);
+        taxBox.addActionListener(e -> {
+            if (!loadingMasters && taxBox.getSelectedItem() instanceof com.pos.dao.MasterDataDao.Entry t) {
+                tax.setText(t.rate());
+            }
+        });
+        loadMasters();
+        // pick up entries added in Inventory Masters while this screen is open
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowActivated(java.awt.event.WindowEvent e) { loadMasters(); }
+        });
+        return row;
+    }
+
+    private void loadMasters() {
+        loadingMasters = true;
+        try {
+            com.pos.dao.MasterDataDao.Type[] types = com.pos.dao.MasterDataDao.Type.values();
+            for (int i = 0; i < types.length; i++) {
+                JComboBox<com.pos.dao.MasterDataDao.Entry> box = masters.get(i);
+                var old = (com.pos.dao.MasterDataDao.Entry) box.getSelectedItem();
+                box.removeAllItems();
+                box.addItem(null);
+                for (var entry : masterDao.list(types[i])) box.addItem(entry);
+                select(box, old);
+            }
+        } catch (RuntimeException ex) {
+            showMessage(ex.getMessage(), ERR);
+        } finally {
+            loadingMasters = false;
+        }
+    }
+
+    private void select(JComboBox<com.pos.dao.MasterDataDao.Entry> box, com.pos.dao.MasterDataDao.Entry wanted) {
+        if (wanted == null) { box.setSelectedIndex(0); return; }
+        for (int i = 1; i < box.getItemCount(); i++) {
+            if (box.getItemAt(i).id().equals(wanted.id())) { box.setSelectedIndex(i); return; }
+        }
+        box.addItem(wanted);          // deactivated master still linked to this product
+        box.setSelectedItem(wanted);
+    }
+
+    private String[] masterIds() {
+        String[] ids = new String[4];
+        for (int i = 0; i < 4; i++) {
+            var e = (com.pos.dao.MasterDataDao.Entry) masters.get(i).getSelectedItem();
+            ids[i] = e == null ? null : e.id();
+        }
+        return ids;
+    }
+
     private void clearForm() {
+        for (var box : masters) if (box.getItemCount() > 0) box.setSelectedIndex(0);
+        editing = null;
+        table.clearSelection();
+        setFormMode("ADD NEW PRODUCT", "+  Save Product", "Opening Stock",
+                "Sale Price = 1 box rate   |   Opening Stock = no. of boxes");
 
         name.setText("");
         barcode.setText("");
@@ -720,6 +915,8 @@ dao.insert(
         tax.setText("0");
         stock.setText("0");
         unit.setSelectedItem("PCS");
+        perBox.setText("");
+        nosRate.setText("");
 
         name.requestFocusInWindow();
 

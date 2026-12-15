@@ -57,7 +57,7 @@ public class BillDao {
                 }
 
                 try (PreparedStatement psItem = c.prepareStatement(
-                        "INSERT INTO bill_item(id,bill_id,product_id,product_name,qty,rate,discount,tax_percent,line_total) VALUES(?,?,?,?,?,?,?,?,?)");
+                        "INSERT INTO bill_item(id,bill_id,product_id,product_name,qty,rate,discount,tax_percent,line_total,pack_size) VALUES(?,?,?,?,?,?,?,?,?,?)");
                      PreparedStatement psMove = c.prepareStatement(
                         "INSERT INTO stock_movement(id,product_id,type,qty,ref_id,created_at) VALUES(?,?,?,?,?,?)");
                      PreparedStatement psStock = c.prepareStatement(
@@ -69,18 +69,19 @@ public class BillDao {
                         psItem.setString(1, UUID.randomUUID().toString());
                         psItem.setString(2, billId);
                         psItem.setString(3, it.getProduct().id());
-                        psItem.setString(4, it.getProduct().name());
+                        psItem.setString(4, it.getName());
                         psItem.setString(5, it.getQty().toPlainString());
                         psItem.setString(6, it.getRate().toPlainString());
                         psItem.setString(7, it.getDiscount().toPlainString());
                         psItem.setString(8, it.getTaxPercent().toPlainString());
                         psItem.setString(9, BillCalculator.lineTotal(it, taxInclusive).toPlainString());
+                        psItem.setString(10, it.getPackSize().toPlainString());
                         psItem.executeUpdate();
 
                         psMove.setString(1, UUID.randomUUID().toString());
                         psMove.setString(2, it.getProduct().id());
                         psMove.setString(3, "SALE");
-                        psMove.setString(4, it.getQty().negate().toPlainString());
+                        psMove.setString(4, it.getStockQty().negate().toPlainString());
                         psMove.setString(5, billId);
                         psMove.setLong(6, now);
                         psMove.executeUpdate();
@@ -90,7 +91,7 @@ public class BillDao {
                         try (ResultSet rs = psStock.executeQuery()) {
                             if (rs.next()) current = new BigDecimal(rs.getString(1));
                         }
-                        psUpd.setString(1, current.subtract(it.getQty()).toPlainString());
+                        psUpd.setString(1, current.subtract(it.getStockQty()).toPlainString());
                         psUpd.setLong(2, now);
                         psUpd.setString(3, it.getProduct().id());
                         psUpd.executeUpdate();

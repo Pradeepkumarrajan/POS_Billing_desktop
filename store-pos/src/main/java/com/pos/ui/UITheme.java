@@ -7,7 +7,7 @@ import javax.swing.plaf.FontUIResource;
 import java.awt.*;
 
 /**
- * Shared SmartPOS visual system.
+ * Shared Prixo Billing visual system.
  * Install once, before creating any Swing windows.
  */
 public final class UITheme {

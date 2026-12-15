@@ -119,7 +119,7 @@ public final class ReceiptFormatter {
         // Bill items
         for (BillItem it : items) {
 
-            String name = it.getProduct().name();
+            String name = it.getName();
 
             if (name.length() > 20) {
                 name = name.substring(0, 20);

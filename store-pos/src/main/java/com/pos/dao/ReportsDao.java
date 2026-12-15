@@ -12,7 +12,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Read-only reporting queries for the SmartPOS MySQL schema. */
+/** Read-only reporting queries for the Prixo Billing MySQL schema. */
 public class ReportsDao {
 
     public enum ReportType {
@@ -23,8 +23,8 @@ public class ReportsDao {
         PURCHASES("Purchase / GRN"),
         STOCK_MOVEMENT("Stock Movement"),
         DC_SUMMARY("Delivery Challans"),
-        SALES_DETAILS("Sales Details (Bill + Products)"),
-        PURCHASE_DETAILS("Purchase Details (GRN + Products)");
+        GROUP_BRAND_SALES("Group / Brand Sales"),
+        GROUP_BRAND_STOCK("Group / Brand Stock");
 
         private final String title;
         ReportType(String title) { this.title = title; }
@@ -36,6 +36,14 @@ public class ReportsDao {
 
     private record Range(long start, long end) {}
 
+    private String groupId, brandId;   // null = all
+
+    /** Filter used by the two Group / Brand reports only. */
+    public void setFilter(String groupId, String brandId) {
+        this.groupId = groupId;
+        this.brandId = brandId;
+    }
+
     private Range range(LocalDate from, LocalDate to) {
         if (from == null || to == null || to.isBefore(from))
             throw new IllegalArgumentException("Invalid report date range.");
@@ -45,12 +53,7 @@ public class ReportsDao {
     }
 
     public ReportData load(ReportType type, LocalDate from, LocalDate to) {
-        return load(type, from, to, "");
-    }
-
-    public ReportData load(ReportType type, LocalDate from, LocalDate to, String filter) {
         Range r = range(from, to);
-        String term = filter == null ? "" : filter.trim();
         return switch (type) {
             case DAILY_SALES -> dailySales(r);
             case ITEM_SALES -> itemSales(r);
@@ -59,8 +62,8 @@ public class ReportsDao {
             case PURCHASES -> purchases(r);
             case STOCK_MOVEMENT -> stockMovement(r);
             case DC_SUMMARY -> dcSummary(r);
-            case SALES_DETAILS -> salesDetails(r, term);
-            case PURCHASE_DETAILS -> purchaseDetails(r, term);
+            case GROUP_BRAND_SALES -> groupBrandSales(r);
+            case GROUP_BRAND_STOCK -> groupBrandStock();
         };
     }
 
@@ -132,106 +135,6 @@ public class ReportsDao {
         return query(sql, r, new String[]{"GRN No", "Supplier", "Supplier Invoice", "Invoice Date", "Received By", "GRN Value", "Received At"}, 5, -1);
     }
 
-
-    /** One row per sold product; bill/customer values repeat so Excel can be filtered by invoice. */
-    private ReportData salesDetails(Range r, String filter) {
-        String sql = """
-            SELECT b.bill_no, b.created_at,
-                   COALESCE(NULLIF(l.name,''), NULLIF(b.customer_name,''), 'Walk-in Customer'),
-                   COALESCE(NULLIF(l.phone,''), COALESCE(b.customer_phone,'')),
-                   COALESCE(b.customer_address,''), COALESCE(b.customer_gstin,''),
-                   COALESCE(b.cashier,''), bi.product_name, COALESCE(pr.unit,''),
-                   CAST(COALESCE(bi.qty,'0') AS DECIMAL(18,3)),
-                   CAST(COALESCE(bi.rate,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(bi.discount,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(bi.tax_percent,'0') AS DECIMAL(8,2)),
-                   CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(b.subtotal,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(b.discount,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(b.tax_total,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(b.round_off,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(b.grand_total,'0') AS DECIMAL(18,2)),
-                   COALESCE((SELECT SUM(CAST(p.amount AS DECIMAL(18,2))) FROM payment p WHERE p.bill_id=b.id),0),
-                   CAST(COALESCE(b.grand_total,'0') AS DECIMAL(18,2)) -
-                     COALESCE((SELECT SUM(CAST(p.amount AS DECIMAL(18,2))) FROM payment p WHERE p.bill_id=b.id),0),
-                   COALESCE((SELECT GROUP_CONCAT(DISTINCT p.mode ORDER BY p.mode SEPARATOR ', ')
-                             FROM payment p WHERE p.bill_id=b.id),''),
-                   COALESCE(b.status,''),
-                   CASE WHEN CAST(COALESCE(b.grand_total,'0') AS DECIMAL(18,2)) -
-                     COALESCE((SELECT SUM(CAST(p.amount AS DECIMAL(18,2))) FROM payment p WHERE p.bill_id=b.id),0) <= 0
-                     THEN 'PAID'
-                     WHEN COALESCE((SELECT SUM(CAST(p.amount AS DECIMAL(18,2))) FROM payment p WHERE p.bill_id=b.id),0) > 0
-                     THEN 'PARTIAL' ELSE 'UNPAID' END
-            FROM bill b
-            JOIN bill_item bi ON bi.bill_id=b.id
-            LEFT JOIN product pr ON pr.id=bi.product_id
-            LEFT JOIN acct_bill_customer bc ON bc.bill_id=b.id
-            LEFT JOIN ledger_master l ON l.id=bc.customer_id
-            WHERE b.created_at BETWEEN ? AND ?
-              AND UPPER(COALESCE(b.status,'COMPLETED')) NOT IN ('CANCELLED','CANCELED','VOID')
-              AND (?='' OR b.bill_no LIKE ? OR b.customer_name LIKE ? OR b.customer_phone LIKE ?
-                   OR l.name LIKE ? OR l.phone LIKE ? OR bi.product_name LIKE ?
-                   OR b.cashier LIKE ? OR EXISTS (SELECT 1 FROM payment px
-                       WHERE px.bill_id=b.id AND px.mode LIKE ?))
-            ORDER BY b.created_at DESC, b.bill_no DESC, bi.seq
-            """;
-        String[] cols = {"Bill No", "Bill Date", "Customer", "Customer Phone", "Customer Address", "Customer GSTIN",
-                "Cashier", "Product", "Unit", "Qty", "Rate", "Discount", "GST %", "Line Total", "Subtotal",
-                "Bill Discount", "GST Amount", "Round Off", "Grand Total", "Paid", "Balance", "Payment Mode", "Bill Status", "Payment Status"};
-        return queryFiltered(sql, r, cols, filter, 13, 9, 8);
-    }
-
-    /** One row per received product; GRN/supplier values repeat for invoice-wise Excel filtering. */
-    private ReportData purchaseDetails(Range r, String filter) {
-        String sql = """
-            SELECT gr.grn_no, COALESCE(po.po_no,''), COALESCE(s.name,''), COALESCE(s.phone,''),
-                   COALESCE(gr.supplier_invoice_no,''), COALESCE(gr.supplier_invoice_date,''),
-                   gr.received_at, COALESCE(gr.received_by,''), gri.product_name, COALESCE(pr.unit,''),
-                   CAST(COALESCE(gri.received_qty,'0') AS DECIMAL(18,3)),
-                   CAST(COALESCE(gri.unit_cost,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(gri.line_total,'0') AS DECIMAL(18,2)),
-                   CAST(COALESCE(gr.total,'0') AS DECIMAL(18,2)), COALESCE(gr.notes,'')
-            FROM goods_receipt gr
-            LEFT JOIN supplier s ON s.id=gr.supplier_id
-            LEFT JOIN purchase_order po ON po.id=gr.purchase_order_id
-            JOIN goods_receipt_item gri ON gri.goods_receipt_id=gr.id
-            LEFT JOIN product pr ON pr.id=gri.product_id
-            WHERE gr.received_at BETWEEN ? AND ?
-              AND (?='' OR gr.grn_no LIKE ? OR po.po_no LIKE ? OR s.name LIKE ? OR s.phone LIKE ?
-                   OR gr.supplier_invoice_no LIKE ? OR gri.product_name LIKE ? OR gr.received_by LIKE ?)
-            ORDER BY gr.received_at DESC, gr.grn_no DESC, gri.seq
-            """;
-        String[] cols = {"GRN No", "PO No", "Supplier", "Supplier Phone", "Supplier Invoice No", "Supplier Invoice Date",
-                "Received At", "Received By", "Product", "Unit", "Qty Received", "Unit Cost", "Line Total", "GRN Total", "Notes"};
-        return queryFiltered(sql, r, cols, filter, 12, 10, 7);
-    }
-
-    private ReportData queryFiltered(String sql, Range range, String[] columns, String filter,
-                                     int amountColumn, int secondaryColumn, int searchParameterCount) {
-        List<Object[]> rows = new ArrayList<>();
-        BigDecimal amount = BigDecimal.ZERO;
-        BigDecimal secondary = BigDecimal.ZERO;
-        String like = "%" + (filter == null ? "" : filter.trim()) + "%";
-        try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, range.start());
-            ps.setLong(2, range.end());
-            ps.setString(3, filter == null ? "" : filter.trim());
-            for (int i = 4; i < 4 + searchParameterCount; i++) ps.setString(i, like);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Object[] row = new Object[columns.length];
-                    for (int i = 0; i < columns.length; i++) row[i] = rs.getObject(i + 1);
-                    rows.add(row);
-                    amount = amount.add(decimal(row[amountColumn]));
-                    secondary = secondary.add(decimal(row[secondaryColumn]));
-                }
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Unable to generate detailed report. " + e.getMessage(), e);
-        }
-        return new ReportData(columns, rows, rows.size(), amount, secondary);
-    }
-
     private ReportData stockMovement(Range r) {
         String sql = """
             SELECT COALESCE(pr.name, sm.product_id), sm.type,
@@ -258,14 +161,55 @@ public class ReportsDao {
         return query(sql, r, new String[]{"DC Status", "Challans", "DC Value", "Converted to Invoice"}, 2, 3);
     }
 
+    private ReportData groupBrandSales(Range r) {
+        String sql = """
+            SELECT COALESCE(g.name,'No Group'), COALESCE(br.name,'No Brand'), p.name,
+                   SUM(CAST(COALESCE(bi.qty,'0') AS DECIMAL(18,3)) * CAST(COALESCE(bi.pack_size,'1') AS DECIMAL(18,3))),
+                   SUM(CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2))),
+                   COUNT(DISTINCT b.id)
+            FROM bill_item bi
+            JOIN bill b ON b.id=bi.bill_id
+            LEFT JOIN product p ON p.id=bi.product_id
+            LEFT JOIN item_group g ON g.id=p.group_id
+            LEFT JOIN brand br ON br.id=p.brand_id
+            WHERE b.created_at BETWEEN ? AND ?
+              AND (? IS NULL OR p.group_id=?) AND (? IS NULL OR p.brand_id=?)
+            GROUP BY p.id, p.name, g.name, br.name
+            ORDER BY 1, 2, 5 DESC
+            """;
+        return query(sql, new Object[]{r.start(), r.end(), groupId, groupId, brandId, brandId},
+                new String[]{"Group", "Brand", "Product", "Qty Sold (Nos)", "Sales Value", "Bills"}, 4, 3);
+    }
+
+    private ReportData groupBrandStock() {
+        String sql = """
+            SELECT COALESCE(g.name,'No Group'), COALESCE(br.name,'No Brand'), p.name,
+                   CAST(COALESCE(p.stock,'0') AS DECIMAL(18,3)),
+                   CAST(CAST(COALESCE(p.stock,'0') AS DECIMAL(18,3))
+                        * CAST(COALESCE(p.sale_price,'0') AS DECIMAL(18,2)) AS DECIMAL(18,2))
+            FROM product p
+            LEFT JOIN item_group g ON g.id=p.group_id
+            LEFT JOIN brand br ON br.id=p.brand_id
+            WHERE p.active=1
+              AND (? IS NULL OR p.group_id=?) AND (? IS NULL OR p.brand_id=?)
+            ORDER BY 1, 2, 3
+            """;
+        return query(sql, new Object[]{groupId, groupId, brandId, brandId},
+                new String[]{"Group", "Brand", "Product", "Stock (Nos)", "Stock Value (Sale Price)"}, 4, 3);
+    }
+
     private ReportData query(String sql, Range range, String[] columns,
+                             int amountColumn, int secondaryColumn) {
+        return query(sql, new Object[]{range.start(), range.end()}, columns, amountColumn, secondaryColumn);
+    }
+
+    private ReportData query(String sql, Object[] params, String[] columns,
                              int amountColumn, int secondaryColumn) {
         List<Object[]> rows = new ArrayList<>();
         BigDecimal amount = BigDecimal.ZERO;
         BigDecimal secondary = BigDecimal.ZERO;
         try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, range.start());
-            ps.setLong(2, range.end());
+            for (int i = 0; i < params.length; i++) ps.setObject(i + 1, params[i]);
             try (ResultSet rs = ps.executeQuery()) {
                 int countColumns = columns.length;
                 while (rs.next()) {

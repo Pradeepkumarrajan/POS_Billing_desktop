@@ -72,7 +72,7 @@ public record DbConfig(String host, int port, String database, String user, Stri
         p.setProperty("password", encode(password));
         p.setProperty("extraUrl", extraUrl == null ? "" : extraUrl);
         try (OutputStream out = Files.newOutputStream(FILE)) {
-            p.store(out, "Billing Buddy - MySQL connection settings");
+            p.store(out, "Prixo Billing - MySQL connection settings");
         }
     }
 

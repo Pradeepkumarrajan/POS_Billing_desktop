@@ -81,7 +81,7 @@ public class SupplierFrame extends JFrame {
             return;
         }
 
-        setTitle("SmartPOS - Supplier Management");
+        setTitle("Prixo Billing - Supplier Management");
         setSize(1400, 900);
         setMinimumSize(new Dimension(1100, 700));
         setLocationRelativeTo(null);
@@ -929,7 +929,7 @@ public class SupplierFrame extends JFrame {
         JOptionPane.showMessageDialog(
                 this,
                 "Operation failed:\n" + e.getMessage(),
-                "SmartPOS Error",
+                "Prixo Billing Error",
                 JOptionPane.ERROR_MESSAGE
         );
     }

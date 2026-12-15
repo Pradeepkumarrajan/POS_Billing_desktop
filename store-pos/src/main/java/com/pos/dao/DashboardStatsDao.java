@@ -14,7 +14,7 @@ import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads live dashboard figures from the existing SmartPOS database. */
+/** Reads live dashboard figures from the existing Prixo Billing database. */
 public class DashboardStatsDao {
 
     public record PeriodStats(BigDecimal sales, int billCount, BigDecimal paid) {}

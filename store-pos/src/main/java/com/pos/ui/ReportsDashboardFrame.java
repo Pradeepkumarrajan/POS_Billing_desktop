@@ -29,7 +29,6 @@ public class ReportsDashboardFrame extends JFrame {
     private final ReportsDao dao = new ReportsDao();
     private final JTextField fromField = new JTextField(10);
     private final JTextField toField = new JTextField(10);
-    private final JTextField detailFilterField = new JTextField(22);
     private final JTabbedPane tabs = new JTabbedPane();
     private final Map<ReportType, ReportView> views = new EnumMap<>(ReportType.class);
 
@@ -54,8 +53,39 @@ public class ReportsDashboardFrame extends JFrame {
         }
     }
 
+    private final JComboBox<Object> groupBox = new JComboBox<>(new Object[]{"All Groups"});
+    private final JComboBox<Object> brandBox = new JComboBox<>(new Object[]{"All Brands"});
+
+    private void fillFilter(JComboBox<Object> box, com.pos.dao.MasterDataDao.Type type) {
+        try {
+            for (var entry : new com.pos.dao.MasterDataDao().list(type)) box.addItem(entry);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Reports", JOptionPane.WARNING_MESSAGE);
+        }
+        box.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focus) {
+                return super.getListCellRendererComponent(list,
+                        value instanceof com.pos.dao.MasterDataDao.Entry e ? e.name() : value,
+                        index, selected, focus);
+            }
+        });
+        box.setPreferredSize(new Dimension(200, 30));
+        box.addActionListener(e -> refreshAll());
+    }
+
+    private static String selectedId(JComboBox<Object> box) {
+        return box.getSelectedItem() instanceof com.pos.dao.MasterDataDao.Entry e ? e.id() : null;
+    }
+
+    private String filterText() {
+        String g = groupBox.getSelectedItem() instanceof com.pos.dao.MasterDataDao.Entry e ? e.name() : "All";
+        String b = brandBox.getSelectedItem() instanceof com.pos.dao.MasterDataDao.Entry e ? e.name() : "All";
+        return "Group: " + g + ", Brand: " + b;
+    }
+
     public ReportsDashboardFrame() {
-        super("SmartPOS | Reports & Analytics");
+        super("Prixo Billing | Reports & Analytics");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1280, 820);
         setMinimumSize(new Dimension(1050, 680));
@@ -91,10 +121,6 @@ public class ReportsDashboardFrame extends JFrame {
         filters.add(fromField);
         filters.add(label("To"));
         filters.add(toField);
-        filters.add(label("Search details"));
-        detailFilterField.setToolTipText("Sales: bill/customer/phone/product/cashier/payment. Purchase: GRN/PO/supplier/product/received by.");
-        filters.add(detailFilterField);
-        detailFilterField.addActionListener(e -> refreshAll());
 
         JButton today = new JButton("Today");
         UITheme.styleSecondary(today);
@@ -121,6 +147,19 @@ public class ReportsDashboardFrame extends JFrame {
         filters.add(thisMonth);
         filters.add(refresh);
         root.add(filters);
+        root.add(Box.createVerticalStrut(8));
+
+        fillFilter(groupBox, com.pos.dao.MasterDataDao.Type.ITEM_GROUP);
+        fillFilter(brandBox, com.pos.dao.MasterDataDao.Type.BRAND);
+        JPanel itemFilters = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        itemFilters.setBackground(Color.WHITE);
+        itemFilters.setBorder(BorderFactory.createLineBorder(UITheme.BORDER));
+        itemFilters.add(label("Group"));
+        itemFilters.add(groupBox);
+        itemFilters.add(label("Brand"));
+        itemFilters.add(brandBox);
+        itemFilters.add(label("(for the Group / Brand tabs)"));
+        root.add(itemFilters);
         root.add(Box.createVerticalStrut(12));
 
         JPanel summary = new JPanel(new GridLayout(1, 3, 12, 0));
@@ -156,8 +195,8 @@ public class ReportsDashboardFrame extends JFrame {
             case PURCHASES -> new String[]{"GRN No", "Supplier", "Supplier Invoice", "Invoice Date", "Received By", "GRN Value", "Received At"};
             case STOCK_MOVEMENT -> new String[]{"Product", "Movement", "Entries", "Net Qty", "Last Movement"};
             case DC_SUMMARY -> new String[]{"DC Status", "Challans", "DC Value", "Converted to Invoice"};
-            case SALES_DETAILS -> new String[]{"Bill No", "Bill Date", "Customer", "Customer Phone", "Customer Address", "Customer GSTIN", "Cashier", "Product", "Unit", "Qty", "Rate", "Discount", "GST %", "Line Total", "Subtotal", "Bill Discount", "GST Amount", "Round Off", "Grand Total", "Paid", "Balance", "Payment Mode", "Bill Status", "Payment Status"};
-            case PURCHASE_DETAILS -> new String[]{"GRN No", "PO No", "Supplier", "Supplier Phone", "Supplier Invoice No", "Supplier Invoice Date", "Received At", "Received By", "Product", "Unit", "Qty Received", "Unit Cost", "Line Total", "GRN Total", "Notes"};
+            case GROUP_BRAND_SALES -> new String[]{"Group", "Brand", "Product", "Qty Sold (Nos)", "Sales Value", "Bills"};
+            case GROUP_BRAND_STOCK -> new String[]{"Group", "Brand", "Product", "Stock (Nos)", "Stock Value (Sale Price)"};
         };
     }
 
@@ -170,7 +209,7 @@ public class ReportsDashboardFrame extends JFrame {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
-        JButton export = new JButton("Export Excel / CSV");
+        JButton export = new JButton("Export CSV");
         UITheme.styleSecondary(export);
         export.addActionListener(e -> exportSelected());
         JButton print = new JButton("Print Report");
@@ -219,11 +258,10 @@ public class ReportsDashboardFrame extends JFrame {
             LocalDate to = LocalDate.parse(toField.getText().trim());
             if (to.isBefore(from)) throw new IllegalArgumentException("To date must be on or after From date.");
 
+            dao.setFilter(selectedId(groupBox), selectedId(brandBox));
             for (ReportType type : ReportType.values()) {
                 ReportView view = views.get(type);
-                String filter = (type == ReportType.SALES_DETAILS || type == ReportType.PURCHASE_DETAILS)
-                        ? detailFilterField.getText().trim() : "";
-                view.data = dao.load(type, from, to, filter);
+                view.data = dao.load(type, from, to);
                 view.model.setRowCount(0);
                 for (Object[] row : view.data.rows()) {
                     Object[] display = row.clone();
@@ -241,7 +279,7 @@ public class ReportsDashboardFrame extends JFrame {
 
     private Object displayValue(Object value, String column) {
         if (value == null) return "";
-        if (value instanceof Number && (column.equals("Received At") || column.equals("Last Movement") || column.equals("Bill Date"))) {
+        if (value instanceof Number && (column.equals("Received At") || column.equals("Last Movement"))) {
             long millis = ((Number) value).longValue();
             if (millis <= 0) return "";
             return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(DATE_TIME);
@@ -269,13 +307,9 @@ public class ReportsDashboardFrame extends JFrame {
         ReportType type = ReportType.values()[tabs.getSelectedIndex()];
         ReportView view = views.get(type);
         if (view.data == null) return;
-        if (type == ReportType.SALES_DETAILS || type == ReportType.PURCHASE_DETAILS) {
-            exportDetailedExcel(type, view);
-            return;
-        }
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Export " + type.title());
-        chooser.setSelectedFile(new java.io.File("SmartPOS-" + type.name().toLowerCase().replace('_', '-') + ".csv"));
+        chooser.setSelectedFile(new java.io.File("PrixoBilling-" + type.name().toLowerCase().replace('_', '-') + ".csv"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         java.io.File file = chooser.getSelectedFile();
         if (!file.getName().toLowerCase().endsWith(".csv")) file = new java.io.File(file.getParentFile(), file.getName() + ".csv");
@@ -288,6 +322,7 @@ public class ReportsDashboardFrame extends JFrame {
             writeCsvLine(writer, "GST DETAILS", shop.gstLine());
             writeCsvLine(writer, "REPORT", type.title());
             writeCsvLine(writer, "PERIOD", fromField.getText().trim() + " to " + toField.getText().trim());
+            if (type.name().startsWith("GROUP_BRAND")) writeCsvLine(writer, "FILTER", filterText());
             writer.newLine();
             for (int c = 0; c < view.model.getColumnCount(); c++) {
                 if (c > 0) writer.write(',');
@@ -306,79 +341,6 @@ public class ReportsDashboardFrame extends JFrame {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Export", JOptionPane.ERROR_MESSAGE);
         }
-    }
-
-    private void exportDetailedExcel(ReportType type, ReportView view) {
-        String[] columns = new String[view.model.getColumnCount()];
-        for (int i = 0; i < columns.length; i++) columns[i] = view.model.getColumnName(i);
-        JList<String> chooserList = new JList<>(columns);
-        chooserList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        chooserList.setVisibleRowCount(Math.min(12, columns.length));
-        chooserList.setSelectedIndices(java.util.stream.IntStream.range(0, columns.length).toArray());
-        JScrollPane columnScroll = new JScrollPane(chooserList);
-        columnScroll.setPreferredSize(new Dimension(360, 250));
-        int choice = JOptionPane.showConfirmDialog(this,
-                new Object[]{"Select the columns to include in Excel:", columnScroll},
-                "Choose Excel Columns", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (choice != JOptionPane.OK_OPTION) return;
-        int[] selected = chooserList.getSelectedIndices();
-        if (selected.length == 0) {
-            JOptionPane.showMessageDialog(this, "Select at least one column.", "Excel Export", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setDialogTitle("Export " + type.title() + " to Excel");
-        fileChooser.setSelectedFile(new java.io.File("BillingBuddy-" + type.name().toLowerCase().replace('_', '-') + ".xlsx"));
-        if (fileChooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        java.io.File file = fileChooser.getSelectedFile();
-        if (!file.getName().toLowerCase().endsWith(".xlsx"))
-            file = new java.io.File(file.getParentFile(), file.getName() + ".xlsx");
-
-        try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook()) {
-            org.apache.poi.ss.usermodel.Sheet sheet = workbook.createSheet(type == ReportType.SALES_DETAILS ? "Sales Details" : "Purchase Details");
-            org.apache.poi.ss.usermodel.Font headerFont = workbook.createFont();
-            headerFont.setBold(true);
-            org.apache.poi.ss.usermodel.CellStyle headerStyle = workbook.createCellStyle();
-            headerStyle.setFont(headerFont);
-            org.apache.poi.ss.usermodel.Row header = sheet.createRow(0);
-            for (int c = 0; c < selected.length; c++) {
-                org.apache.poi.ss.usermodel.Cell cell = header.createCell(c);
-                cell.setCellValue(view.model.getColumnName(selected[c]));
-                cell.setCellStyle(headerStyle);
-            }
-            for (int r = 0; r < view.model.getRowCount(); r++) {
-                org.apache.poi.ss.usermodel.Row excelRow = sheet.createRow(r + 1);
-                for (int c = 0; c < selected.length; c++) {
-                    Object value = view.model.getValueAt(r, selected[c]);
-                    org.apache.poi.ss.usermodel.Cell cell = excelRow.createCell(c);
-                    String columnName = view.model.getColumnName(selected[c]);
-                    if (value instanceof Number number) {
-                        cell.setCellValue(number.doubleValue());
-                    } else if (isNumericReportColumn(columnName) && value != null && !value.toString().isBlank()) {
-                        try { cell.setCellValue(new BigDecimal(value.toString()).doubleValue()); }
-                        catch (NumberFormatException ignored) { cell.setCellValue(value.toString()); }
-                    } else {
-                        cell.setCellValue(value == null ? "" : value.toString());
-                    }
-                }
-            }
-            for (int c = 0; c < selected.length; c++) sheet.autoSizeColumn(c);
-            try (java.io.OutputStream out = Files.newOutputStream(file.toPath())) { workbook.write(out); }
-            JOptionPane.showMessageDialog(this, "Excel exported successfully:\n" + file.getAbsolutePath(),
-                    "Export Complete", JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Excel export failed: " + ex.getMessage(), "Export", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private boolean isNumericReportColumn(String column) {
-        return switch (column) {
-            case "Qty", "Rate", "Discount", "GST %", "Line Total", "Subtotal", "Bill Discount",
-                 "GST Amount", "Round Off", "Grand Total", "Paid", "Balance", "Qty Received",
-                 "Unit Cost", "GRN Total" -> true;
-            default -> false;
-        };
     }
 
     private void writeCsvLine(BufferedWriter writer, String key, String value) throws java.io.IOException {

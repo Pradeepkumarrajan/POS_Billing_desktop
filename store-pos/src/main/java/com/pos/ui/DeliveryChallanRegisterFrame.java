@@ -30,7 +30,7 @@ public class DeliveryChallanRegisterFrame extends JFrame {
     private List<DeliveryChallanDao.DcRow> rows = List.of();
 
     public DeliveryChallanRegisterFrame() {
-        super("SmartPOS | Delivery Challan Register");
+        super("Prixo Billing | Delivery Challan Register");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1280, 790);
         setMinimumSize(new Dimension(1080, 680));
@@ -186,7 +186,7 @@ public class DeliveryChallanRegisterFrame extends JFrame {
     private void printSelected() {
         DeliveryChallanDao.DcRow row = selected(); if (row == null) return;
         DeliveryChallanDao.DcDetails d = dao.getDetails(row.id());
-        StringBuilder out = new StringBuilder("SMARTPOS - DELIVERY CHALLAN\n\n");
+        StringBuilder out = new StringBuilder("PRIXO BILLING - DELIVERY CHALLAN\n\n");
         out.append("DC No: ").append(row.dcNo()).append("\nDate: ").append(DATE.format(Instant.ofEpochMilli(row.createdAt()).atZone(ZoneId.systemDefault())))
                 .append("\nCustomer: ").append(row.customerName()).append("\nPhone: ").append(row.customerPhone())
                 .append("\nAddress: ").append(d.address()).append("\n\nPRODUCT                         QTY       RATE       AMOUNT\n");

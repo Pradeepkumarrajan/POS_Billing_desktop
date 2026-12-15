@@ -29,7 +29,7 @@ public final class ShopTablePrinter {
         ShopProfile shop = new ShopProfileDao().get();
 
         PrinterJob job = PrinterJob.getPrinterJob();
-        String shopName = blank(shop.shopName()) ? "SmartPOS" : shop.shopName();
+        String shopName = blank(shop.shopName()) ? "Prixo Billing" : shop.shopName();
         job.setJobName(shopName + " - " + title);
 
         PageFormat page = job.defaultPage();

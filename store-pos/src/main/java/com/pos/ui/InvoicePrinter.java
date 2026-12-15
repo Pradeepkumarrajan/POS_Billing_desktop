@@ -236,7 +236,7 @@ final class InvoicePrinter {
             try ( PreparedStatement ps = c.prepareStatement(
                     "SELECT COALESCE(bi.product_name,''), COALESCE(bi.qty,'0'), COALESCE(bi.rate,'0'), "
                     + "COALESCE(bi.discount,'0'), COALESCE(bi.tax_percent,'0'), COALESCE(bi.line_total,'0'), "
-                    + "COALESCE(p.unit,'') "
+                    + "CASE WHEN CAST(COALESCE(bi.pack_size,'1') AS DECIMAL(18,3)) > 1 THEN 'BOX' ELSE COALESCE(p.unit,'') END "
                     + "FROM bill_item bi LEFT JOIN product p ON p.id = bi.product_id "
                     + "WHERE bi.bill_id = ? ORDER BY bi.seq")) {
                 ps.setString(1, billId);

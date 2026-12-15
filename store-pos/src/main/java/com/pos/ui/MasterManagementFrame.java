@@ -19,7 +19,7 @@ public class MasterManagementFrame extends JFrame {
     private final Map<MasterDataDao.Type, JTable> tables = new EnumMap<>(MasterDataDao.Type.class);
 
     public MasterManagementFrame() {
-        super("SmartPOS | Inventory Masters");
+        super("Prixo Billing | Inventory Masters");
         if (UserSession.current() == null || !UserSession.current().isAdmin()) {
             JOptionPane.showMessageDialog(null, "Administrator access is required.", "Access denied", JOptionPane.WARNING_MESSAGE);
             dispose();
@@ -92,11 +92,20 @@ public class MasterManagementFrame extends JFrame {
         JButton refresh = new JButton("↻  Refresh");
         UITheme.styleSecondary(refresh);
 
-        add.addActionListener(e -> addEntry(type));
+        add.addActionListener(e -> addEntry(type, null));
+        JButton edit = new JButton("Edit selected");
+        UITheme.styleSecondary(edit);
+        edit.addActionListener(e -> editSelected(type));
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && table.rowAtPoint(e.getPoint()) >= 0) editSelected(type);
+            }
+        });
         deactivate.addActionListener(e -> deactivate(type));
         refresh.addActionListener(e -> load(type));
         actions.add(refresh);
         actions.add(deactivate);
+        actions.add(edit);
         actions.add(add);
         toolbar.add(count, BorderLayout.WEST);
         toolbar.add(actions, BorderLayout.EAST);
@@ -122,11 +131,29 @@ public class MasterManagementFrame extends JFrame {
         tables.get(type).putClientProperty("entryRows", entries);
     }
 
-    private void addEntry(MasterDataDao.Type type) {
+    @SuppressWarnings("unchecked")
+    private void editSelected(MasterDataDao.Type type) {
+        JTable table = tables.get(type);
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select a record from the table first.", "No record selected", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        java.util.List<Entry> entries = (java.util.List<Entry>) table.getClientProperty("entryRows");
+        addEntry(type, entries.get(table.convertRowIndexToModel(row)));
+    }
+
+    /** existing == null creates a new record, otherwise edits it. */
+    private void addEntry(MasterDataDao.Type type, Entry existing) {
         JTextField code = new JTextField();
         JTextField name = new JTextField();
         JTextField rate = new JTextField("0");
         styleInput(code); styleInput(name); styleInput(rate);
+        if (existing != null) {
+            code.setText(existing.code() == null ? "" : existing.code());
+            name.setText(existing.name());
+            if (type.hasRate) rate.setText(existing.rate());
+        }
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setBackground(UITheme.SURFACE);
@@ -150,7 +177,7 @@ public class MasterManagementFrame extends JFrame {
             form.add(rate, c);
         }
 
-        int result = JOptionPane.showConfirmDialog(this, form, "Create " + type.label,
+        int result = JOptionPane.showConfirmDialog(this, form, (existing == null ? "Create " : "Edit ") + type.label,
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (result != JOptionPane.OK_OPTION) return;
         if (name.getText().isBlank()) {
@@ -163,7 +190,8 @@ public class MasterManagementFrame extends JFrame {
                 BigDecimal r = new BigDecimal(rate.getText().trim());
                 if (r.signum() < 0 || r.compareTo(new BigDecimal("100")) > 0) throw new NumberFormatException();
             }
-            dao.add(type, code.getText(), name.getText(), rate.getText());
+            if (existing == null) dao.add(type, code.getText(), name.getText(), rate.getText());
+            else dao.update(type, existing.id(), code.getText(), name.getText(), rate.getText());
             load(type);
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Enter a valid tax percentage between 0 and 100.", "Invalid tax rate", JOptionPane.WARNING_MESSAGE);
@@ -193,10 +221,10 @@ public class MasterManagementFrame extends JFrame {
             return;
         }
         java.util.List<Entry> entries = (java.util.List<Entry>) table.getClientProperty("entryRows");
-        if (JOptionPane.showConfirmDialog(this, "Deactivate '" + entries.get(row).name() + "'?",
+        if (JOptionPane.showConfirmDialog(this, "Deactivate '" + entries.get(table.convertRowIndexToModel(row)).name() + "'?",
                 "Confirm deactivation", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         try {
-            dao.deactivate(type, entries.get(row).id());
+            dao.deactivate(type, entries.get(table.convertRowIndexToModel(row)).id());
             load(type);
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Unable to deactivate record: " + ex.getMessage(), "Update failed", JOptionPane.ERROR_MESSAGE);

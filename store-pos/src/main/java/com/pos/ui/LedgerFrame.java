@@ -90,7 +90,7 @@ public class LedgerFrame extends JFrame {
 
     public LedgerFrame() {
 
-        super("SmartPOS - Ledger Creation");
+        super("Prixo Billing - Ledger Creation");
 
         if (UserSession.current() == null
                 || !UserSession.current().isAdmin()) {
@@ -169,7 +169,7 @@ public class LedgerFrame extends JFrame {
         );
 
         JLabel brand = new JLabel(
-                "SMARTPOS  /  ACCOUNTS"
+                "PRIXO BILLING  /  ACCOUNTS"
         );
 
         brand.setFont(
@@ -865,7 +865,7 @@ public class LedgerFrame extends JFrame {
         message.setForeground(MUTED);
 
         JLabel brand = new JLabel(
-                "SmartPOS  |  Accounts Management"
+                "Prixo Billing  |  Accounts Management"
         );
 
         brand.setFont(

@@ -13,7 +13,7 @@ public class ReturnDao {
     public record BillHeader(String id, String billNo, long createdAt, BigDecimal total,
                              BigDecimal paid, String customerId, String customerName) {}
 
-    public record BilledItem(String productId, String name, BigDecimal billedQty,
+    public record BilledItem(String productId, String name, String unit, BigDecimal billedQty,
                              BigDecimal returnedQty, BigDecimal unitValue) {
         public BigDecimal remaining() {
             return billedQty.subtract(returnedQty).max(BigDecimal.ZERO);
@@ -83,6 +83,16 @@ public class ReturnDao {
             try {
                 long now = System.currentTimeMillis();
                 String retId = UUID.randomUUID().toString();
+
+                // Serialize returns for the same invoice. This prevents two counters from
+                // accepting the same remaining quantity at the same time.
+                try (PreparedStatement lockBill = c.prepareStatement(
+                        "SELECT id FROM bill WHERE id = ? FOR UPDATE")) {
+                    lockBill.setString(1, billId);
+                    try (ResultSet locked = lockBill.executeQuery()) {
+                        if (!locked.next()) throw new IllegalArgumentException("Bill not found.");
+                    }
+                }
 
                 List<Object[]> lines = new ArrayList<>();   // {BilledItem, qty, value}
                 BigDecimal total = BigDecimal.ZERO;
@@ -281,15 +291,19 @@ public class ReturnDao {
     private List<BilledItem> billedItems(Connection c, String billId) throws SQLException {
         Map<String, BigDecimal[]> grouped = new LinkedHashMap<>();   // {qty, lineTotal}
         Map<String, String> names = new HashMap<>();
+        Map<String, String> units = new HashMap<>();
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT product_id, product_name, qty, line_total FROM bill_item WHERE bill_id = ? ORDER BY seq")) {
+                "SELECT bi.product_id, bi.product_name, bi.qty, bi.line_total, bi.pack_size, COALESCE(p.unit,'PCS') "
+                        + "FROM bill_item bi LEFT JOIN product p ON p.id = bi.product_id "
+                        + "WHERE bi.bill_id = ? ORDER BY bi.seq")) {
             ps.setString(1, billId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     String pid = rs.getString(1);
-                    names.putIfAbsent(pid, rs.getString(2));
+                    names.putIfAbsent(pid, rs.getString(2).replaceAll(" \\(Box of [0-9.]+\\)$", ""));
+                    units.putIfAbsent(pid, rs.getString(6));
                     BigDecimal[] g = grouped.computeIfAbsent(pid, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-                    g[0] = g[0].add(dec(rs.getString(3)));
+                    g[0] = g[0].add(dec(rs.getString(3)).multiply(dec(rs.getString(5))));   // in Nos
                     g[1] = g[1].add(dec(rs.getString(4)));
                 }
             }
@@ -310,7 +324,7 @@ public class ReturnDao {
             BigDecimal qty = e.getValue()[0];
             BigDecimal unit = qty.signum() == 0 ? BigDecimal.ZERO
                     : e.getValue()[1].divide(qty, 6, RoundingMode.HALF_UP);
-            list.add(new BilledItem(e.getKey(), names.get(e.getKey()), qty,
+            list.add(new BilledItem(e.getKey(), names.get(e.getKey()), units.getOrDefault(e.getKey(), "PCS"), qty,
                     returned.getOrDefault(e.getKey(), BigDecimal.ZERO), unit));
         }
         return list;
@@ -320,7 +334,7 @@ public class ReturnDao {
     private void adjustStock(Connection c, String productId, String name, BigDecimal delta,
                              String type, String refId, long now) throws SQLException {
         BigDecimal current = BigDecimal.ZERO;
-        try (PreparedStatement ps = c.prepareStatement("SELECT stock FROM product WHERE id = ?")) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT stock FROM product WHERE id = ? FOR UPDATE")) {
             ps.setString(1, productId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) throw new IllegalArgumentException("Product not found: " + name);

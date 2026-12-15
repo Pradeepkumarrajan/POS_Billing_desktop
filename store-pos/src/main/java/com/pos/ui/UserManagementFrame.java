@@ -54,7 +54,7 @@ public class UserManagementFrame extends JFrame {
     private final JLabel countLbl = new JLabel("0 users");
 
     public UserManagementFrame() {
-        super("SmartPOS | User Management");
+        super("Prixo Billing | User Management");
         if (UserSession.current() == null || !UserSession.current().isAdmin())
             throw new SecurityException("Administrator access required");
 
@@ -178,7 +178,7 @@ public class UserManagementFrame extends JFrame {
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
-        titles.add(lbl("SMARTPOS  /  SETTINGS", ui(Font.BOLD, 10), new Color(119, 200, 190)));
+        titles.add(lbl("PRIXO BILLING  /  SETTINGS", ui(Font.BOLD, 10), new Color(119, 200, 190)));
         titles.add(Box.createVerticalStrut(3));
         titles.add(lbl("User Management", ui(Font.BOLD, 23), Color.WHITE));
         titles.add(Box.createVerticalStrut(2));
@@ -284,7 +284,7 @@ public class UserManagementFrame extends JFrame {
         statusLbl.setFont(ui(Font.BOLD, 12));
         statusLbl.setForeground(MUTED);
         footer.add(statusLbl, BorderLayout.WEST);
-        footer.add(lbl("SmartPOS  |  User Management", ui(Font.PLAIN, 11), new Color(148, 160, 176)),
+        footer.add(lbl("Prixo Billing  |  User Management", ui(Font.PLAIN, 11), new Color(148, 160, 176)),
                 BorderLayout.EAST);
         return footer;
     }
@@ -568,7 +568,7 @@ public class UserManagementFrame extends JFrame {
         JComboBox<String> role = new JComboBox<>(new String[]{"CASHIER", "ADMIN"});
         JPanel form = formPanel(new String[]{"Username", "Full name", "Temporary password", "Role"},
                 new JComponent[]{username, fullName, password, role});
-        int choice = JOptionPane.showConfirmDialog(this, form, "Create SmartPOS user",
+        int choice = JOptionPane.showConfirmDialog(this, form, "Create Prixo Billing user",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (choice != JOptionPane.OK_OPTION) return;
 
@@ -675,6 +675,6 @@ public class UserManagementFrame extends JFrame {
     private void showError(String message, Exception ex) {
         ex.printStackTrace();
         this.message(message, RED);
-        JOptionPane.showMessageDialog(this, message + ": " + ex.getMessage(), "SmartPOS", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(this, message + ": " + ex.getMessage(), "Prixo Billing", JOptionPane.ERROR_MESSAGE);
     }
 }

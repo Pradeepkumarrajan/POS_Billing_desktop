@@ -9,6 +9,7 @@ public enum Permission {
     SALES_BILLING("Sales", "Use Sales Billing"),
     BILL_DISCOUNT("Sales", "Give bill discount", SALES_BILLING),
     INVOICE_REPORTS("Sales", "View Invoice Reports"),
+    SALES_RETURNS("Sales", "Process customer sales returns"),
     PRODUCTS("Inventory", "Manage Products"),
     INVENTORY_MASTERS("Inventory", "Manage Inventory Masters"),
     PURCHASES("Purchases", "Manage Purchases"),
@@ -22,6 +23,7 @@ public enum Permission {
     REPORTS("Reports", "Open Reports & Analytics"),
     EXPORT_EXCEL("Reports", "Export to Excel"),
     SHOP_SETTINGS("Settings", "Change Shop Settings");
+    
 
     private final String group;
     private final String label;
@@ -47,7 +49,7 @@ public enum Permission {
     }
 
     public static Set<Permission> managerPreset() {
-        return EnumSet.of(DASHBOARD_FIGURES, SALES_BILLING, BILL_DISCOUNT, INVOICE_REPORTS,
+        return EnumSet.of(DASHBOARD_FIGURES, SALES_BILLING, BILL_DISCOUNT, INVOICE_REPORTS, SALES_RETURNS,
                 PRODUCTS, INVENTORY_MASTERS, PURCHASES, SUPPLIERS, CUSTOMERS,
                 ACCOUNTS_VIEW, ACCOUNTS_RECEIVE, DELIVERY_CHALLAN, DC_REGISTER, REPORTS, EXPORT_EXCEL);
     }

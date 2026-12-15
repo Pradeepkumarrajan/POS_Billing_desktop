@@ -29,6 +29,14 @@ public class MasterDataDao {
     }
 
     public void add(Type type, String code, String name, String rate) throws SQLException {
+        // same name was deactivated earlier: bring it back instead of failing as duplicate
+        try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(
+                "SELECT id FROM " + type.table + " WHERE name=? AND active=0")) {
+            ps.setString(1, name.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) { update(type, rs.getString(1), code, name, rate); return; }
+            }
+        }
         String sql = type.hasRate
                 ? "INSERT INTO " + type.table + "(id,code,name,rate,created_at) VALUES(?,?,?,?,?)"
                 : "INSERT INTO " + type.table + "(id,code,name,created_at) VALUES(?,?,?,?)";
@@ -40,6 +48,48 @@ public class MasterDataDao {
             else ps.setLong(4,System.currentTimeMillis());
             ps.executeUpdate();
         }
+    }
+
+    public void update(Type type, String id, String code, String name, String rate) throws SQLException {
+        String sql = "UPDATE " + type.table + " SET code=?, name=?, active=1"
+                + (type.hasRate ? ", rate=?" : "") + " WHERE id=?";
+        try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
+            int i = 1;
+            ps.setString(i++, code == null || code.isBlank() ? null : code.trim());
+            ps.setString(i++, name.trim());
+            if (type.hasRate) ps.setString(i++, rate.trim());
+            ps.setString(i, id);
+            ps.executeUpdate();
+        }
+    }
+
+    /** ids in the order group, brand, section, rack (null = none). */
+    public void assign(String productId, String[] ids) throws SQLException {
+        try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(
+                "UPDATE product SET group_id=?, brand_id=?, section_id=?, rack_id=? WHERE id=?")) {
+            for (int i = 0; i < 4; i++) ps.setString(i + 1, ids[i]);
+            ps.setString(5, productId);
+            ps.executeUpdate();
+        }
+    }
+
+    /** The saved group, brand, section, rack of a product, including deactivated ones. */
+    public Entry[] linked(String productId) throws SQLException {
+        Entry[] out = new Entry[4];
+        String[] cols = {"group_id", "brand_id", "section_id", "rack_id"};
+        try (Connection c = Database.get()) {
+            for (int i = 0; i < 4; i++) {
+                Type t = Type.values()[i];
+                try (PreparedStatement ps = c.prepareStatement("SELECT m.id, m.code, m.name FROM product p JOIN "
+                        + t.table + " m ON m.id = p." + cols[i] + " WHERE p.id=?")) {
+                    ps.setString(1, productId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) out[i] = new Entry(rs.getString(1), rs.getString(2), rs.getString(3), "0");
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     public void deactivate(Type type, String id) throws SQLException {
