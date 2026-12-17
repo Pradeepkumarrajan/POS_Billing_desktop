@@ -57,23 +57,8 @@ public class SalesReturnFrame extends JFrame {
     }
 
     private JComponent header() {
-        JPanel p = new JPanel(new BorderLayout());
-        p.setBackground(NAVY);
-        p.setBorder(new EmptyBorder(18, 24, 18, 24));
-        JLabel title = new JLabel("SALES RETURN");
-        title.setForeground(Color.WHITE);
-        title.setFont(new Font("Segoe UI", Font.BOLD, 21));
-        JLabel sub = new JLabel("Return customer-purchased products against the original invoice");
-        sub.setForeground(new Color(185, 205, 222));
-        sub.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        JPanel labels = new JPanel();
-        labels.setOpaque(false);
-        labels.setLayout(new BoxLayout(labels, BoxLayout.Y_AXIS));
-        labels.add(title);
-        labels.add(Box.createVerticalStrut(4));
-        labels.add(sub);
-        p.add(labels, BorderLayout.WEST);
-        return p;
+        return PageHeader.create("PRIXO BILLING / SALES", "Sales Return",
+                "Return customer-purchased products against the original invoice", null);
     }
 
     private JComponent content() {
@@ -87,7 +72,7 @@ public class SalesReturnFrame extends JFrame {
         g.insets = new Insets(6, 8, 6, 8);
         g.fill = GridBagConstraints.HORIZONTAL;
         g.gridx = 0; g.gridy = 0; g.weightx = 0;
-        search.add(label("Original Bill Number"), g);
+        search.add(label("Invoice No. / Last 3 Digits"), g);
         g.gridx = 1; g.weightx = 1;
         search.add(billNo, g);
         g.gridx = 2; g.weightx = 0;
@@ -169,17 +154,33 @@ public class SalesReturnFrame extends JFrame {
             return;
         }
         try {
-            var found = dao.findBill(no);
-            if (found.isEmpty()) {
-                selectedBill = null;
-                loadedItems = List.of();
-                model.setRowCount(0);
-                customer.setText("");
-                billDate.setText("");
-                message("Bill not found. Check the invoice number.", JOptionPane.WARNING_MESSAGE);
+            if (no.matches("\\d+") && no.length() != 3) {
+                message("Enter only the last 3 digits (example: 123) or the full invoice number.",
+                        JOptionPane.WARNING_MESSAGE);
+                billNo.requestFocus();
                 return;
             }
-            selectedBill = found.get();
+            List<ReturnDao.BillHeader> matches = dao.findBills(no);
+            if (matches.isEmpty()) {
+                clearLoadedBill();
+                message("Invoice not found. Check the invoice number.", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            ReturnDao.BillHeader bill;
+            if (matches.size() == 1) {
+                bill = matches.get(0);
+            } else {
+                Object selected = JOptionPane.showInputDialog(this,
+                        "More than one invoice has these last 3 digits. Select the correct invoice:",
+                        "Select Invoice", JOptionPane.QUESTION_MESSAGE, null,
+                        matches.stream().map(ReturnDao.BillHeader::billNo).toArray(),
+                        matches.get(0).billNo());
+                if (selected == null) return;
+                bill = matches.stream().filter(b -> b.billNo().equals(selected.toString()))
+                        .findFirst().orElse(null);
+                if (bill == null) return;
+            }
+            selectedBill = bill;
             loadedItems = dao.billedItems(selectedBill.id());
             customer.setText(selectedBill.customerName() == null ? "Walk-in Customer" : selectedBill.customerName());
             billDate.setText(new java.text.SimpleDateFormat("dd-MM-yyyy HH:mm")
@@ -198,6 +199,14 @@ public class SalesReturnFrame extends JFrame {
         } catch (RuntimeException ex) {
             message("Could not load bill: " + safeMessage(ex), JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void clearLoadedBill() {
+        selectedBill = null;
+        loadedItems = List.of();
+        model.setRowCount(0);
+        customer.setText("");
+        billDate.setText("");
     }
 
     private void saveReturn() {

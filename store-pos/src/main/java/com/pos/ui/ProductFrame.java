@@ -116,6 +116,8 @@ public class ProductFrame extends JFrame {
 unit.setForeground(TEXT);
 unit.setBackground(new Color(247, 249, 252));
 unit.setPreferredSize(new Dimension(100, 40));
+        unit.setMinimumSize(new Dimension(70, 40));
+        unit.putClientProperty("FlatLaf.style", "buttonBackground: #F7F9FC; buttonEditableBackground: #F7F9FC");
 
         loadProducts();
         setupShortcuts();
@@ -299,18 +301,7 @@ unit.setPreferredSize(new Dimension(100, 40));
         header.setBackground(NAVY);
         header.setBorder(new EmptyBorder(14, 24, 14, 24));
 
-        JLabel mark = new JLabel("S", SwingConstants.CENTER) {
-            @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(TEAL);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        mark.setForeground(Color.WHITE);
-        mark.setFont(ui(Font.BOLD, 22));
+        JLabel mark = LogoMark.create(46);
         mark.setPreferredSize(new Dimension(46, 46));
 
         JPanel markWrap = new JPanel(new GridBagLayout());
@@ -392,21 +383,22 @@ addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
         clear.addActionListener(e -> clearForm());
         saveBtn.addActionListener(e -> addProduct());
 
+        // second line: Item Group, Brand, Section, Rack, Tax master + the action buttons
+        gbc.gridy = 1;
+        addMasterFields(row, gbc);
+
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(clear);
         buttons.add(saveBtn);
-
         gbc.gridx = 5;
-        gbc.weightx = 0;
+        gbc.weightx = 1.4;
         gbc.fill = GridBagConstraints.NONE;
-        gbc.insets = new Insets(0, 6, 0, 0);
+        gbc.anchor = GridBagConstraints.SOUTHEAST;
+        gbc.insets = new Insets(12, 0, 0, 0);
         row.add(buttons, gbc);
 
-        card.add(heading, BorderLayout.NORTH);
-        card.add(row, BorderLayout.CENTER);
-
-        // extra fields, visible only when Unit = BOX (price field becomes Box rate)
+        // third line, only for Unit = BOX (price field becomes the box rate)
         boxRow.setOpaque(false);
         GridBagConstraints bc = new GridBagConstraints();
         bc.gridy = 0;
@@ -414,14 +406,21 @@ addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
         addFieldToRow(boxRow, bc, 1, "Rate per Nos (\u20B9) *", nosRate, 1.0);
         bc.gridx = 2;
         bc.weightx = 3.0;
+        bc.anchor = GridBagConstraints.SOUTHWEST;
         boxHint.setText("Sale Price = 1 box rate   |   Opening Stock = no. of boxes");
         boxRow.add(boxHint, bc);
         boxRow.setVisible(false);
-        JPanel south = new JPanel(new BorderLayout(0, 8));
-        south.setOpaque(false);
-        south.add(buildMasterRow(), BorderLayout.NORTH);
-        south.add(boxRow, BorderLayout.SOUTH);
-        card.add(south, BorderLayout.SOUTH);
+        gbc.gridy = 2;
+        gbc.gridx = 0;
+        gbc.gridwidth = 6;
+        gbc.weightx = 1;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        row.add(boxRow, gbc);
+
+        card.add(heading, BorderLayout.NORTH);
+        card.add(row, BorderLayout.CENTER);
 
         unit.addActionListener(e -> {
             boxRow.setVisible("BOX".equals(unit.getSelectedItem()));
@@ -453,7 +452,9 @@ addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
     gbc.gridx = column;
     gbc.weightx = weight;
     gbc.fill = GridBagConstraints.HORIZONTAL;
-    gbc.insets = new Insets(0, 0, 0, 12);
+    gbc.insets = new Insets(gbc.gridy > 0 ? 12 : 0, 0, 0, 12);
+    gbc.anchor = GridBagConstraints.SOUTH;
+    gbc.gridwidth = 1;
 
     panel.add(fieldPanel, gbc);
 }
@@ -554,11 +555,11 @@ addFieldToRow(row, gbc, 5, "Opening Stock", stock, 0.9);
       
         table.setRowSorter(sorter);
 
-      table.getColumnModel().getColumn(0).setPreferredWidth(260);
+      table.getColumnModel().getColumn(0).setPreferredWidth(240);
 table.getColumnModel().getColumn(1).setPreferredWidth(150);
 table.getColumnModel().getColumn(2).setPreferredWidth(130);
 table.getColumnModel().getColumn(3).setPreferredWidth(90);
-table.getColumnModel().getColumn(4).setPreferredWidth(100);
+table.getColumnModel().getColumn(4).setPreferredWidth(190);
 table.getColumnModel().getColumn(5).setPreferredWidth(110);
 
         table.setDefaultRenderer(Object.class, new ProductTableRenderer());
@@ -685,11 +686,11 @@ private static int alignFor(int col) {
               model.addRow(new Object[]{
         p.name(),
         p.barcode(),
-        "₹ " + p.salePrice().toPlainString(),
+        "₹ " + p.salePrice().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),
         p.taxPercent().stripTrailingZeros().toPlainString() + "%",
         p.hasBox()
-                ? p.unit() + " | Box " + p.pcsPerBox().stripTrailingZeros().toPlainString()
-                        + " = \u20B9" + p.boxPrice().toPlainString()
+                ? "Box of " + p.pcsPerBox().stripTrailingZeros().toPlainString()
+                        + " = \u20B9" + p.boxPrice().stripTrailingZeros().toPlainString()
                 : p.unit(),
         p.stock().stripTrailingZeros().toPlainString()
 });
@@ -831,12 +832,7 @@ private static int alignFor(int col) {
         ((JLabel) layout.getLayoutComponent(BorderLayout.NORTH)).setText(stockLabel);
     }
 
-    private JPanel buildMasterRow() {
-        JPanel row = new JPanel(new GridBagLayout());
-        row.setOpaque(false);
-        GridBagConstraints g = new GridBagConstraints();
-        g.gridy = 0;
-        g.fill = GridBagConstraints.HORIZONTAL;
+    private void addMasterFields(JPanel row, GridBagConstraints g) {
         com.pos.dao.MasterDataDao.Type[] types = com.pos.dao.MasterDataDao.Type.values();
         for (int i = 0; i < types.length; i++) {
             JComboBox<com.pos.dao.MasterDataDao.Entry> box = new JComboBox<>();
@@ -848,8 +844,9 @@ private static int alignFor(int col) {
                     return this;
                 }
             });
+            styleCombo(box);
             masters.add(box);
-            addFieldToRow(row, g, i, types[i].label, box, 1.0);
+            addFieldToRow(row, g, i, types[i].label, box, i == 0 ? 2.0 : i == 1 ? 1.4 : i == 2 ? 1.0 : i == 3 ? 0.7 : 0.9);
         }
         JComboBox<com.pos.dao.MasterDataDao.Entry> taxBox = masters.get(4);
         taxBox.addActionListener(e -> {
@@ -862,7 +859,15 @@ private static int alignFor(int col) {
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowActivated(java.awt.event.WindowEvent e) { loadMasters(); }
         });
-        return row;
+    }
+
+    private static void styleCombo(JComboBox<?> box) {
+        box.setFont(ui(Font.PLAIN, 14));
+        box.setForeground(TEXT);
+        box.setBackground(new Color(247, 249, 252));
+        box.setPreferredSize(new Dimension(100, 40));
+        box.setMinimumSize(new Dimension(70, 40));
+        box.putClientProperty("FlatLaf.style", "buttonBackground: #F7F9FC; buttonEditableBackground: #F7F9FC");
     }
 
     private void loadMasters() {

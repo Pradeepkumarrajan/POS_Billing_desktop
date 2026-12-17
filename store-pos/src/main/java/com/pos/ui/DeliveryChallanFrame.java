@@ -53,23 +53,15 @@ public class DeliveryChallanFrame extends JFrame {
     }
 
     private JComponent buildHeader() {
-        JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(Color.WHITE);
-        header.setBorder(new EmptyBorder(22, 28, 20, 28));
-        header.add(UITheme.pageHeader("Create Delivery Challan",
-                "Prepare goods for delivery. Stock is adjusted only when the DC is dispatched."), BorderLayout.WEST);
-
-        JPanel status = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 5));
-        status.setOpaque(false);
-        JLabel draft = new JLabel("  DRAFT  ");
-        draft.setOpaque(true);
-        draft.setBackground(new Color(255, 244, 220));
-        draft.setForeground(new Color(150, 98, 18));
+        JLabel draft = new JLabel("DRAFT", SwingConstants.CENTER);
+        draft.setForeground(new Color(255, 214, 140));
         draft.setFont(draft.getFont().deriveFont(Font.BOLD, 11f));
-        draft.setBorder(new EmptyBorder(7, 8, 7, 8));
-        status.add(draft);
-        header.add(status, BorderLayout.EAST);
-        return header;
+        draft.setBorder(new EmptyBorder(6, 14, 6, 14));
+        JPanel wrap = new JPanel(new GridBagLayout());
+        wrap.setOpaque(false);
+        wrap.add(draft);
+        return PageHeader.create("PRIXO BILLING / DELIVERY", "Create Delivery Challan",
+                "Prepare goods for delivery. Stock is adjusted only when the DC is dispatched.", wrap);
     }
 
     private JComponent buildBody() {

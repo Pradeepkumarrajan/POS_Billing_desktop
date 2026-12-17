@@ -158,18 +158,7 @@ public class UserManagementFrame extends JFrame {
         header.setBackground(NAVY);
         header.setBorder(new EmptyBorder(14, 24, 14, 24));
 
-        JLabel mark = new JLabel("S", SwingConstants.CENTER) {
-            @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(TEAL);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        mark.setForeground(Color.WHITE);
-        mark.setFont(ui(Font.BOLD, 22));
+        JLabel mark = LogoMark.create(46);
         mark.setPreferredSize(new Dimension(46, 46));
         JPanel markWrap = new JPanel(new GridBagLayout());
         markWrap.setOpaque(false);

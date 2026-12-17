@@ -37,20 +37,30 @@ public class ReturnDao {
     //  CUSTOMER RETURN
     // =====================================================================
 
-    /** Finds a bill by its number (case-insensitive) with paid amount and customer, if any. */
-    public Optional<BillHeader> findBill(String billNo) {
+    /**
+     * Finds an invoice by its full number, or by the last three digits when the user enters
+     * exactly three digits. Returns all matches so duplicate suffixes can never select the
+     * wrong invoice silently.
+     */
+    public List<BillHeader> findBills(String invoiceInput) {
+        String input = invoiceInput == null ? "" : invoiceInput.trim();
+        boolean suffixSearch = input.matches("\\d{3}");
         String sql = "SELECT b.id, b.bill_no, b.created_at, COALESCE(b.grand_total,'0'), bc.customer_id, l.name "
                 + "FROM bill b LEFT JOIN acct_bill_customer bc ON bc.bill_id = b.id "
                 + "LEFT JOIN ledger_master l ON l.id = bc.customer_id "
-                + "WHERE UPPER(b.bill_no) = UPPER(?)";
+                + (suffixSearch ? "WHERE RIGHT(b.bill_no, 3) = ? " : "WHERE UPPER(b.bill_no) = UPPER(?) ")
+                + "ORDER BY b.created_at DESC";
+        List<BillHeader> matches = new ArrayList<>();
         try (Connection c = Database.get(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, billNo == null ? "" : billNo.trim());
+            ps.setString(1, input);
             try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return Optional.empty();
-                String id = rs.getString(1);
-                return Optional.of(new BillHeader(id, rs.getString(2), rs.getLong(3),
-                        money(dec(rs.getString(4))), paidOf(c, id), rs.getString(5), rs.getString(6)));
+                while (rs.next()) {
+                    String id = rs.getString(1);
+                    matches.add(new BillHeader(id, rs.getString(2), rs.getLong(3),
+                            money(dec(rs.getString(4))), paidOf(c, id), rs.getString(5), rs.getString(6)));
+                }
             }
+            return matches;
         } catch (SQLException e) {
             throw new RuntimeException("Could not find bill", e);
         }
@@ -316,6 +326,22 @@ public class ReturnDao {
             ps.setString(1, billId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) returned.merge(rs.getString(1), dec(rs.getString(2)), BigDecimal::add);
+            }
+        }
+
+        // refund what the customer really paid per item: spread bill discount / tax over the lines
+        BigDecimal lines = BigDecimal.ZERO;
+        for (BigDecimal[] g : grouped.values()) lines = lines.add(g[1]);
+        BigDecimal charged = lines;
+        try (PreparedStatement ps = c.prepareStatement("SELECT grand_total FROM bill WHERE id = ?")) {
+            ps.setString(1, billId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) charged = dec(rs.getString(1));
+            }
+        }
+        if (lines.signum() > 0) {
+            for (BigDecimal[] g : grouped.values()) {
+                g[1] = g[1].multiply(charged).divide(lines, 6, RoundingMode.HALF_UP);
             }
         }
 

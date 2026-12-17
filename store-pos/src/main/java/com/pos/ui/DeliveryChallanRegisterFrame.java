@@ -44,15 +44,16 @@ public class DeliveryChallanRegisterFrame extends JFrame {
     }
 
     private JComponent buildHeader() {
-        JPanel header = new JPanel(new BorderLayout(16, 12));
-        header.setBackground(Color.WHITE);
-        header.setBorder(new EmptyBorder(22, 28, 18, 28));
-        header.add(UITheme.pageHeader("Delivery Challan Register",
-                "Track drafts, dispatches, deliveries and invoice conversion"), BorderLayout.WEST);
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setOpaque(false);
+        wrap.add(PageHeader.create("PRIXO BILLING / DELIVERY", "Delivery Challan Register",
+                "Track drafts, dispatches, deliveries and invoice conversion", null), BorderLayout.NORTH);
+
         JPanel filters = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         filters.setOpaque(false);
+        filters.setBorder(new EmptyBorder(12, 26, 0, 26));
         searchField.putClientProperty("JTextField.placeholderText", "Search DC / customer / mobile");
-        searchField.setPreferredSize(new Dimension(235, 38));
+        searchField.setPreferredSize(new Dimension(260, 38));
         statusFilter.setPreferredSize(new Dimension(145, 38));
         JButton search = new JButton("Search"); UITheme.stylePrimary(search);
         JButton reset = new JButton("Reset"); UITheme.styleSecondary(reset);
@@ -63,8 +64,8 @@ public class DeliveryChallanRegisterFrame extends JFrame {
         searchField.addActionListener(e -> refreshRows());
         statusFilter.addActionListener(e -> refreshRows());
         filters.add(searchField); filters.add(statusFilter); filters.add(search); filters.add(reset); filters.add(create);
-        header.add(filters, BorderLayout.SOUTH);
-        return header;
+        wrap.add(filters, BorderLayout.CENTER);
+        return wrap;
     }
 
     private JComponent buildCenter() {
@@ -105,10 +106,12 @@ public class DeliveryChallanRegisterFrame extends JFrame {
     private JComponent buildFooter() {
         JPanel footer = new JPanel(new BorderLayout());
         footer.setBackground(Color.WHITE);
-        footer.setBorder(new EmptyBorder(13, 26, 14, 26));
+        footer.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, UITheme.BORDER), new EmptyBorder(10, 26, 12, 26)));
         JLabel note = new JLabel("Dispatch reduces stock. DC-to-invoice conversion does not reduce stock again.");
         note.setForeground(UITheme.MUTED);
-        footer.add(note, BorderLayout.WEST);
+        note.setFont(note.getFont().deriveFont(12f));
+        footer.add(note, BorderLayout.NORTH);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0)); actions.setOpaque(false);
         JButton refresh = new JButton("Refresh"); UITheme.styleSecondary(refresh); refresh.addActionListener(e -> refreshRows());
         JButton view = new JButton("View Details"); UITheme.styleSecondary(view); view.addActionListener(e -> viewSelected());
@@ -118,7 +121,8 @@ public class DeliveryChallanRegisterFrame extends JFrame {
         JButton convert = new JButton("Convert to Invoice"); UITheme.stylePrimary(convert); convert.addActionListener(e -> convertSelected());
         JButton cancel = new JButton("Cancel DC"); UITheme.styleDanger(cancel); cancel.addActionListener(e -> cancelSelected());
         actions.add(refresh); actions.add(view); actions.add(print); actions.add(dispatch); actions.add(delivered); actions.add(convert); actions.add(cancel);
-        footer.add(actions, BorderLayout.EAST);
+        actions.setBorder(new EmptyBorder(8, 0, 0, 0));
+        footer.add(actions, BorderLayout.CENTER);
         return footer;
     }
 

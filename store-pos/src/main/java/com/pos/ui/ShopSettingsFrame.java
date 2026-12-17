@@ -57,8 +57,8 @@ private record BusinessTypeOption(String label, String code) {
     public ShopSettingsFrame() {
         super("Prixo Billing | Shop Settings");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(850, 860);
-        setMinimumSize(new Dimension(760, 700));
+        setSize(960, 820);
+        setMinimumSize(new Dimension(820, 640));
         setLocationRelativeTo(null);
         getContentPane().setBackground(UITheme.CANVAS);
         setLayout(new BorderLayout());
@@ -69,48 +69,107 @@ private record BusinessTypeOption(String label, String code) {
     }
 
     private JComponent header() {
-        JPanel p = new JPanel(new BorderLayout());
-        p.setBackground(UITheme.CANVAS);
-        p.setBorder(new EmptyBorder(22, 26, 12, 26));
-        p.add(UITheme.pageHeader("Shop Settings", "Maintain business details and logo used in bills, invoices, delivery challans and reports"), BorderLayout.CENTER);
-        return p;
+        return PageHeader.create("PRIXO BILLING / SETTINGS", "Shop Settings",
+                "Business details and logo printed on bills, invoices, delivery challans and reports",
+                PageHeader.chip("ADMIN"));
     }
 
     private JComponent form() {
-        JPanel content = new JPanel(new GridBagLayout());
-        content.setBackground(Color.WHITE);
-        content.setBorder(new EmptyBorder(22, 26, 22, 26));
-        GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(7, 8, 7, 8);
-        g.fill = GridBagConstraints.HORIZONTAL;
-        g.weightx = 1;
-        g.gridx = 0; g.gridy = 0; g.gridwidth = 2;
-        JLabel hint = new JLabel("These details are shared automatically across all printable POS documents.");
-        hint.setForeground(UITheme.MUTED);
-        content.add(hint, g);
+        JPanel page = new WidthPanel();
+        page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
+        page.setBackground(UITheme.CANVAS);
+        page.setBorder(new EmptyBorder(18, 24, 8, 24));
 
-        g.gridy = 1;
-        content.add(logoSection(), g);
+        page.add(card("Shop logo", "Printed at the top of invoices and receipts", logoSection()));
+        page.add(Box.createVerticalStrut(14));
 
-        g.gridwidth = 1;
-        
-        // Business Type
-addBusinessTypeField(content, g, 0, 2, 2);
-        addField(content, g, "Shop / Business Name *", shopName, 0, 2, 2);
-        addField(content, g, "Address Line 1", address1, 0, 3, 2);
-        addField(content, g, "Address Line 2", address2, 0, 4, 2);
-        addField(content, g, "City", city, 0, 5, 1);
-        addField(content, g, "State", state, 1, 5, 1);
-        addField(content, g, "PIN Code", pin, 0, 6, 1);
-        addField(content, g, "Phone / Mobile", phone, 1, 6, 1);
-        addField(content, g, "Email", email, 0, 7, 1);
-        addField(content, g, "GSTIN", gstin, 1, 7, 1);
-        addField(content, g, "GST State Code", stateCode, 0, 8, 1);
-        addField(content, g, "Receipt / Invoice Footer", footer, 0, 9, 2);
-        JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(BorderFactory.createEmptyBorder(0, 26, 8, 26));
+        JPanel business = grid();
+        GridBagConstraints g = cell();
+        addField(business, g, "Shop / Business Name *", shopName, 0, 0, 2);
+        addBusinessTypeField(business, g, 2, 0, 1);
+        addField(business, g, "Phone / Mobile", phone, 3, 0, 1);
+        addField(business, g, "Address Line 1", address1, 0, 1, 2);
+        addField(business, g, "Address Line 2", address2, 2, 1, 2);
+        addField(business, g, "City", city, 0, 2, 1);
+        addField(business, g, "State", state, 1, 2, 1);
+        addField(business, g, "PIN Code", pin, 2, 2, 1);
+        addField(business, g, "Email", email, 3, 2, 1);
+        page.add(card("Business details", "Shown in the header of every printed document", business));
+        page.add(Box.createVerticalStrut(14));
+
+        JPanel tax = grid();
+        addField(tax, g, "GSTIN", gstin, 0, 0, 1);
+        addField(tax, g, "GST State Code", stateCode, 1, 0, 1);
+        addField(tax, g, "Receipt / Invoice Footer", footer, 2, 0, 2);
+        page.add(card("Tax & footer", "GSTIN is validated (15 characters) before saving", tax));
+        page.add(Box.createVerticalGlue());
+
+        JScrollPane scroll = new JScrollPane(page, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setBackground(UITheme.CANVAS);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         return scroll;
+    }
+
+    private static JPanel grid() {
+        JPanel p = new JPanel(new GridBagLayout());
+        p.setOpaque(false);
+        return p;
+    }
+
+    private static GridBagConstraints cell() {
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(0, 0, 14, 14);
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.anchor = GridBagConstraints.NORTHWEST;
+        g.weightx = 1;
+        return g;
+    }
+
+    /** White rounded section card with a title and a one-line hint. */
+    private static JComponent card(String title, String hint, JComponent body) {
+        JPanel card = new JPanel(new BorderLayout(0, 14)) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Color.WHITE);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                g2.setColor(UITheme.BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                g2.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setBorder(new EmptyBorder(16, 20, 6, 6));
+        JPanel head = new JPanel();
+        head.setOpaque(false);
+        head.setLayout(new BoxLayout(head, BoxLayout.Y_AXIS));
+        JLabel t = new JLabel(title);
+        t.setForeground(UITheme.NAVY);
+        t.setFont(t.getFont().deriveFont(Font.BOLD, 15f));
+        JLabel h = new JLabel(hint);
+        h.setForeground(UITheme.MUTED);
+        h.setFont(h.getFont().deriveFont(12f));
+        t.setAlignmentX(Component.LEFT_ALIGNMENT);
+        h.setAlignmentX(Component.LEFT_ALIGNMENT);
+        head.add(t);
+        head.add(Box.createVerticalStrut(2));
+        head.add(h);
+        card.add(head, BorderLayout.NORTH);
+        card.add(body, BorderLayout.CENTER);
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height + 400));
+        return card;
+    }
+
+    /** Scroll content that always matches the window width, so there is never a sideways scrollbar. */
+    private static final class WidthPanel extends JPanel implements Scrollable {
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return 80; }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
 
     // =====================================================================
@@ -120,9 +179,7 @@ addBusinessTypeField(content, g, 0, 2, 2);
     private JComponent logoSection() {
         JPanel box = new JPanel(new BorderLayout(18, 0));
         box.setOpaque(false);
-        box.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                new EmptyBorder(14, 16, 14, 16)));
+        box.setBorder(new EmptyBorder(0, 0, 12, 0));
 
         JPanel info = new JPanel();
         info.setOpaque(false);
@@ -256,58 +313,40 @@ addBusinessTypeField(content, g, 0, 2, 2);
     // =====================================================================
 
     private void addField(JPanel panel, GridBagConstraints base, String title, JTextField field, int col, int row, int span) {
-        GridBagConstraints label = (GridBagConstraints) base.clone();
-        label.gridx = col; label.gridy = row; label.gridwidth = span; label.weightx = 1;
+        place(panel, base, title, field, col, row, span);
+    }
+
+    private void addBusinessTypeField(JPanel panel, GridBagConstraints base, int col, int row, int span) {
+        businessType.setBackground(Color.WHITE);
+        businessType.setForeground(UITheme.TEXT);
+        place(panel, base, "Business Type *", businessType, col, row, span);
+    }
+
+    private static void place(JPanel panel, GridBagConstraints base, String title, JComponent field,
+                              int col, int row, int span) {
+        GridBagConstraints g = (GridBagConstraints) base.clone();
+        g.gridx = col; g.gridy = row; g.gridwidth = span; g.weightx = span;
         JPanel cell = new JPanel();
         cell.setOpaque(false);
         cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
         JLabel l = new JLabel(title);
         l.setForeground(UITheme.TEXT);
         l.setFont(l.getFont().deriveFont(Font.BOLD, 12f));
-        field.setPreferredSize(new Dimension(280, 38));
-        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-        cell.add(l); cell.add(Box.createVerticalStrut(6)); cell.add(field);
-        panel.add(cell, label);
+        l.setAlignmentX(Component.LEFT_ALIGNMENT);
+        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        field.setPreferredSize(new Dimension(120, 40));
+        field.setMinimumSize(new Dimension(60, 40));
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        cell.add(l);
+        cell.add(Box.createVerticalStrut(6));
+        cell.add(field);
+        panel.add(cell, g);
     }
-    
-    private void addBusinessTypeField(
-        JPanel panel,
-        GridBagConstraints base,
-        int col,
-        int row,
-        int span
-) {
-    GridBagConstraints g = (GridBagConstraints) base.clone();
-
-    g.gridx = col;
-    g.gridy = row;
-    g.gridwidth = span;
-    g.weightx = 1;
-
-    JPanel cell = new JPanel();
-    cell.setOpaque(false);
-    cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
-
-    JLabel label = new JLabel("Business Type *");
-    label.setForeground(UITheme.TEXT);
-    label.setFont(label.getFont().deriveFont(Font.BOLD, 12f));
-
-    businessType.setPreferredSize(new Dimension(280, 38));
-    businessType.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-    businessType.setBackground(Color.WHITE);
-    businessType.setForeground(UITheme.TEXT);
-
-    cell.add(label);
-    cell.add(Box.createVerticalStrut(6));
-    cell.add(businessType);
-
-    panel.add(cell, g);
-}
 
     private JPanel actions() {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
-        p.setBackground(UITheme.CANVAS);
-        p.setBorder(new EmptyBorder(0, 20, 12, 20));
+        p.setBackground(Color.WHITE);
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UITheme.BORDER), new EmptyBorder(0, 20, 0, 14)));
         JButton reload = new JButton("Reload"); UITheme.styleSecondary(reload);
         reload.addActionListener(e -> load());
         JButton save = new JButton("Save Shop Details"); UITheme.stylePrimary(save);

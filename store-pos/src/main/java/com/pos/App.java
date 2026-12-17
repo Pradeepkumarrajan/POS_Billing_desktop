@@ -19,6 +19,7 @@ public class App {
                 if (e.getID() == java.awt.event.WindowEvent.WINDOW_OPENED
                         && e.getSource() instanceof java.awt.Window w) {
                     w.setIconImage(icon);
+                    javax.swing.SwingUtilities.invokeLater(() -> com.pos.ui.TablePolish.polishAll(w));
                 }
             }, java.awt.AWTEvent.WINDOW_EVENT_MASK);
         }

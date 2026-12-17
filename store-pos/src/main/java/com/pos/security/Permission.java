@@ -23,7 +23,6 @@ public enum Permission {
     REPORTS("Reports", "Open Reports & Analytics"),
     EXPORT_EXCEL("Reports", "Export to Excel"),
     SHOP_SETTINGS("Settings", "Change Shop Settings");
-    
 
     private final String group;
     private final String label;

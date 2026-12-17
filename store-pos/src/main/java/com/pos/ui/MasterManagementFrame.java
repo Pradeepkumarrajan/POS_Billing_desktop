@@ -30,27 +30,20 @@ public class MasterManagementFrame extends JFrame {
         setMinimumSize(new Dimension(900, 600));
         setLocationRelativeTo(null);
         getContentPane().setBackground(UITheme.CANVAS);
-        getContentPane().setLayout(new BorderLayout(0, 18));
-        ((JComponent) getContentPane()).setBorder(new EmptyBorder(24, 26, 20, 26));
+        getContentPane().setLayout(new BorderLayout(0, 16));
+        ((JComponent) getContentPane()).setBorder(new EmptyBorder(0, 0, 14, 0));
 
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        header.add(UITheme.pageHeader("Inventory Masters",
-                "Manage the reusable master data that powers item creation, pricing and stock operations."), BorderLayout.WEST);
-        JLabel access = new JLabel("  ADMIN WORKSPACE  ");
-        access.setOpaque(true);
-        access.setBackground(new Color(225, 243, 240));
-        access.setForeground(UITheme.TEAL_DARK);
-        access.setFont(access.getFont().deriveFont(Font.BOLD, 10f));
-        access.setBorder(new EmptyBorder(8, 10, 8, 10));
-        header.add(access, BorderLayout.EAST);
-        add(header, BorderLayout.NORTH);
+        add(PageHeader.create("PRIXO BILLING / INVENTORY", "Inventory Masters",
+                "Groups, brands, sections, racks and tax rates used when adding products",
+                PageHeader.chip("ADMIN WORKSPACE")), BorderLayout.NORTH);
 
         JPanel body = new JPanel(new BorderLayout(0, 12));
         body.setBackground(UITheme.SURFACE);
         body.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER),
-                new EmptyBorder(14, 14, 12, 14)));
+                new EmptyBorder(0, 24, 0, 24),
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(UITheme.BORDER),
+                        new EmptyBorder(14, 14, 12, 14))));
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(tabs.getFont().deriveFont(Font.BOLD, 13f));
         for (MasterDataDao.Type type : MasterDataDao.Type.values()) tabs.addTab(type.label, buildTab(type));
@@ -60,6 +53,7 @@ public class MasterManagementFrame extends JFrame {
         JLabel footer = new JLabel("  ⓘ  Inactive records are retained for historical transactions; they are not permanently deleted.");
         footer.setForeground(UITheme.MUTED);
         footer.setFont(footer.getFont().deriveFont(11f));
+        footer.setBorder(new EmptyBorder(0, 24, 0, 24));
         add(footer, BorderLayout.SOUTH);
     }
 

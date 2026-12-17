@@ -17,9 +17,12 @@ public class ReportsDao {
 
     public enum ReportType {
         DAILY_SALES("Daily Sales"),
+        BILL_WISE("Bill-wise Sales"),
         ITEM_SALES("Item-wise Sales"),
+        CUSTOMER_SALES("Customer-wise Sales"),
         PAYMENT_MODES("Payment Modes"),
         GST_SUMMARY("GST Summary"),
+        SALES_RETURNS("Sales Returns"),
         PURCHASES("Purchase / GRN"),
         STOCK_MOVEMENT("Stock Movement"),
         DC_SUMMARY("Delivery Challans"),
@@ -56,7 +59,10 @@ public class ReportsDao {
         Range r = range(from, to);
         return switch (type) {
             case DAILY_SALES -> dailySales(r);
+            case BILL_WISE -> billWise(r);
             case ITEM_SALES -> itemSales(r);
+            case CUSTOMER_SALES -> customerSales(r);
+            case SALES_RETURNS -> salesReturns(r);
             case PAYMENT_MODES -> paymentModes(r);
             case GST_SUMMARY -> gstSummary(r);
             case PURCHASES -> purchases(r);
@@ -67,35 +73,118 @@ public class ReportsDao {
         };
     }
 
+    /** Column names of every report, in the order the queries return them. */
+    public static String[] columns(ReportType type) {
+        return switch (type) {
+            case DAILY_SALES -> new String[]{"Date", "Bills", "Subtotal", "Discount", "GST", "Round Off",
+                    "Net Sales", "Collected", "Outstanding", "Avg Bill"};
+            case BILL_WISE -> new String[]{"Bill No", "Date & Time", "Customer", "Phone", "Cashier", "Payment Mode",
+                    "Items", "Subtotal", "Discount", "GST", "Net Amount", "Paid", "Balance", "Status"};
+            case ITEM_SALES -> new String[]{"Product", "Barcode", "Group", "Brand", "Qty Sold", "Avg Rate",
+                    "Sales Value", "Bills"};
+            case CUSTOMER_SALES -> new String[]{"Customer", "Phone", "Bills", "Net Sales", "Paid", "Balance", "Last Purchase"};
+            case PAYMENT_MODES -> new String[]{"Payment Mode", "Entries", "Bills", "Collected"};
+            case GST_SUMMARY -> new String[]{"Date", "Bills", "Taxable Subtotal", "GST Collected", "Invoice Total"};
+            case SALES_RETURNS -> new String[]{"Return No", "Date & Time", "Bill No", "Customer", "Refund Method",
+                    "Refund Amount", "Reason", "Status", "Created By"};
+            case PURCHASES -> new String[]{"GRN No", "Supplier", "Supplier Invoice", "Invoice Date", "Received By",
+                    "GRN Value", "Received At"};
+            case STOCK_MOVEMENT -> new String[]{"Product", "Movement", "Entries", "Net Qty", "Last Movement"};
+            case DC_SUMMARY -> new String[]{"DC Status", "Challans", "DC Value", "Converted to Invoice"};
+            case GROUP_BRAND_SALES -> new String[]{"Group", "Brand", "Product", "Qty Sold (Nos)", "Sales Value", "Bills"};
+            case GROUP_BRAND_STOCK -> new String[]{"Group", "Brand", "Product", "Stock (Nos)", "Stock Value (Sale Price)"};
+        };
+    }
+
+    /** One row per bill, with a paid amount worked out from the payments. */
+    private static final String BILL_BASE = """
+        SELECT b.id AS id, b.bill_no AS bill_no, b.created_at AS created_at,
+               COALESCE(NULLIF(b.customer_name,''),'Walk-in') AS customer,
+               COALESCE(b.customer_phone,'') AS phone, COALESCE(b.cashier,'') AS cashier,
+               COALESCE((SELECT GROUP_CONCAT(DISTINCT p.mode ORDER BY p.mode SEPARATOR ', ')
+                         FROM payment p WHERE p.bill_id=b.id),'') AS modes,
+               (SELECT COUNT(*) FROM bill_item bi WHERE bi.bill_id=b.id) AS items,
+               CAST(COALESCE(b.subtotal,'0') AS DECIMAL(18,2)) AS subtotal,
+               CAST(COALESCE(b.discount,'0') AS DECIMAL(18,2)) AS discount,
+               CAST(COALESCE(b.tax_total,'0') AS DECIMAL(18,2)) AS tax,
+               CAST(COALESCE(b.round_off,'0') AS DECIMAL(18,2)) AS round_off,
+               CAST(COALESCE(b.grand_total,'0') AS DECIMAL(18,2)) AS net,
+               COALESCE((SELECT SUM(CAST(p.amount AS DECIMAL(18,2))) FROM payment p WHERE p.bill_id=b.id),0) AS paid,
+               b.status AS status
+        FROM bill b WHERE b.created_at BETWEEN ? AND ?
+        """;
+
     private ReportData dailySales(Range r) {
-        String sql = """
-            SELECT DATE(FROM_UNIXTIME(b.created_at / 1000)) AS sales_date,
-                   COUNT(*) AS bills,
-                   SUM(CAST(COALESCE(b.subtotal,'0') AS DECIMAL(18,2))),
-                   SUM(CAST(COALESCE(b.discount,'0') AS DECIMAL(18,2))),
-                   SUM(CAST(COALESCE(b.tax_total,'0') AS DECIMAL(18,2))),
-                   SUM(CAST(COALESCE(b.grand_total,'0') AS DECIMAL(18,2))),
-                   SUM(COALESCE((SELECT SUM(CAST(p.amount AS DECIMAL(18,2)))
-                                 FROM payment p WHERE p.bill_id=b.id),0))
-            FROM bill b
-            WHERE b.created_at BETWEEN ? AND ?
-            GROUP BY sales_date ORDER BY sales_date DESC
-            """;
-        return query(sql, r, new String[]{"Date", "Bills", "Subtotal", "Discount", "GST", "Net Sales", "Collected"}, 5, 6);
+        String sql = "SELECT DATE(FROM_UNIXTIME(t.created_at / 1000)) AS d, COUNT(*), SUM(t.subtotal), SUM(t.discount),"
+                + " SUM(t.tax), SUM(t.round_off), SUM(t.net), SUM(t.paid), SUM(t.net) - SUM(t.paid),"
+                + " ROUND(SUM(t.net) / COUNT(*), 2) FROM (" + BILL_BASE + ") t GROUP BY d ORDER BY d DESC";
+        return query(sql, r, columns(ReportType.DAILY_SALES), 6, 7);
+    }
+
+    private ReportData billWise(Range r) {
+        String sql = "SELECT t.bill_no, DATE_FORMAT(FROM_UNIXTIME(t.created_at / 1000), '%d-%m-%Y %H:%i'), t.customer,"
+                + " t.phone, t.cashier, t.modes, t.items, t.subtotal, t.discount, t.tax, t.net, t.paid,"
+                + " t.net - t.paid, t.status FROM (" + BILL_BASE + ") t ORDER BY t.created_at DESC";
+        return query(sql, r, columns(ReportType.BILL_WISE), 10, 11);
+    }
+
+    private ReportData customerSales(Range r) {
+        String sql = "SELECT t.customer, MAX(t.phone), COUNT(*), SUM(t.net), SUM(t.paid), SUM(t.net) - SUM(t.paid),"
+                + " DATE_FORMAT(FROM_UNIXTIME(MAX(t.created_at) / 1000), '%d-%m-%Y') FROM (" + BILL_BASE
+                + ") t GROUP BY t.customer ORDER BY SUM(t.net) DESC";
+        return query(sql, r, columns(ReportType.CUSTOMER_SALES), 3, 4);
     }
 
     private ReportData itemSales(Range r) {
         String sql = """
-            SELECT bi.product_name,
+            SELECT bi.product_name, COALESCE(p.barcode,''), COALESCE(g.name,''), COALESCE(br.name,''),
                    SUM(CAST(COALESCE(bi.qty,'0') AS DECIMAL(18,3))),
+                   ROUND(CASE WHEN SUM(CAST(COALESCE(bi.qty,'0') AS DECIMAL(18,3))) > 0
+                              THEN SUM(CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2)))
+                                   / SUM(CAST(COALESCE(bi.qty,'0') AS DECIMAL(18,3))) ELSE 0 END, 2),
                    SUM(CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2))),
                    COUNT(DISTINCT b.id)
-            FROM bill_item bi JOIN bill b ON b.id=bi.bill_id
+            FROM bill_item bi
+            JOIN bill b ON b.id=bi.bill_id
+            LEFT JOIN product p ON p.id=bi.product_id
+            LEFT JOIN item_group g ON g.id=p.group_id
+            LEFT JOIN brand br ON br.id=p.brand_id
             WHERE b.created_at BETWEEN ? AND ?
-            GROUP BY bi.product_id, bi.product_name
+              AND (? IS NULL OR p.group_id=?) AND (? IS NULL OR p.brand_id=?)
+            GROUP BY bi.product_id, bi.product_name, p.barcode, g.name, br.name
             ORDER BY SUM(CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2))) DESC
             """;
-        return query(sql, r, new String[]{"Product", "Qty Sold", "Sales Value", "Bills"}, 2, 1);
+        return query(sql, new Object[]{r.start(), r.end(), groupId, groupId, brandId, brandId},
+                columns(ReportType.ITEM_SALES), 6, 4);
+    }
+
+    private ReportData salesReturns(Range r) {
+        String sql = """
+            SELECT sr.return_no, DATE_FORMAT(FROM_UNIXTIME(sr.created_at / 1000), '%d-%m-%Y %H:%i'),
+                   sr.original_bill_no, COALESCE(NULLIF(sr.customer_name,''),'Walk-in'), sr.refund_method,
+                   CAST(COALESCE(sr.refund_amount,'0') AS DECIMAL(18,2)), COALESCE(sr.reason,''),
+                   sr.status, COALESCE(sr.created_by,'')
+            FROM sales_return sr
+            WHERE sr.created_at BETWEEN ? AND ?
+            ORDER BY sr.created_at DESC
+            """;
+        return query(sql, r, columns(ReportType.SALES_RETURNS), 5, -1);
+    }
+
+    /** The lines of one bill, for the drill-down window of the Bill-wise report. */
+    public ReportData billItems(String billNo) {
+        String sql = """
+            SELECT bi.product_name,
+                   CAST(COALESCE(bi.qty,'0') AS DECIMAL(18,3)),
+                   CAST(COALESCE(bi.rate,'0') AS DECIMAL(18,2)),
+                   CAST(COALESCE(bi.discount,'0') AS DECIMAL(18,2)),
+                   CAST(COALESCE(bi.tax_percent,'0') AS DECIMAL(18,2)),
+                   CAST(COALESCE(bi.line_total,'0') AS DECIMAL(18,2))
+            FROM bill_item bi JOIN bill b ON b.id=bi.bill_id
+            WHERE b.bill_no = ? ORDER BY bi.seq
+            """;
+        return query(sql, new Object[]{billNo},
+                new String[]{"Product", "Qty", "Rate", "Discount", "Tax %", "Line Total"}, 5, 1);
     }
 
     private ReportData paymentModes(Range r) {

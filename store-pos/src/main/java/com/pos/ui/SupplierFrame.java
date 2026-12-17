@@ -122,42 +122,9 @@ public class SupplierFrame extends JFrame {
     // HEADER
     // =====================================
 
-    private JPanel buildHeader() {
-
-        JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(NAVY);
-        header.setBorder(new EmptyBorder(18, 28, 18, 28));
-
-        JLabel title = new JLabel("Supplier Management");
-        title.setForeground(WHITE);
-        title.setFont(new Font("Segoe UI", Font.BOLD, 25));
-
-        JLabel subtitle = new JLabel(
-                "Manage supplier details, balances and purchase contacts"
-        );
-
-        subtitle.setForeground(new Color(190, 205, 220));
-        subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-
-        JPanel heading = new JPanel();
-        heading.setOpaque(false);
-        heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
-
-        heading.add(title);
-        heading.add(Box.createVerticalStrut(4));
-        heading.add(subtitle);
-
-        JLabel tag = new JLabel("SUPPLIERS");
-        tag.setForeground(WHITE);
-        tag.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        tag.setOpaque(true);
-        tag.setBackground(TEAL);
-        tag.setBorder(new EmptyBorder(9, 16, 9, 16));
-
-        header.add(heading, BorderLayout.WEST);
-        header.add(tag, BorderLayout.EAST);
-
-        return header;
+    private JComponent buildHeader() {
+        return PageHeader.create("PRIXO BILLING / PURCHASES", "Supplier Management",
+                "Manage supplier details, balances and purchase contacts", PageHeader.chip("SUPPLIERS"));
     }
 
     // =====================================
@@ -220,38 +187,17 @@ public class SupplierFrame extends JFrame {
         addField(fields, gbc, "Credit Limit",
                 creditField, 0, 2);
 
-        // Compact address field
-        gbc.gridx = 1;
-        gbc.gridy = 2;
-        gbc.weightx = 0;
-
-        JPanel addressLabel = new JPanel(new BorderLayout());
-        addressLabel.setOpaque(false);
-        addressLabel.add(fieldLabel("Address"), BorderLayout.NORTH);
-
-        fields.add(addressLabel, gbc);
-
-        addressField.setFont(
-                new Font("Segoe UI", Font.PLAIN, 14)
-        );
-
+        // Address: same grid as the other fields, spans two columns
+        addressField.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         addressField.setLineWrap(true);
         addressField.setWrapStyleWord(true);
-
-        addressField.setBorder(
-                new EmptyBorder(5, 8, 5, 8)
-        );
-
+        addressField.setBorder(new EmptyBorder(5, 8, 5, 8));
         JScrollPane addressScroll = new JScrollPane(addressField);
-
-        addressScroll.setPreferredSize(
-                new Dimension(220, 52)
-        );
-
-        gbc.gridx = 2;
-        gbc.weightx = 1;
-
-        fields.add(addressScroll, gbc);
+        gbc.gridwidth = 2;
+        addField(fields, gbc, "Address", addressScroll, 1, 2);
+        gbc.gridwidth = 1;
+        addressScroll.setPreferredSize(new Dimension(200, 38));
+        addressScroll.setMinimumSize(new Dimension(160, 38));
 
         card.add(fields, BorderLayout.CENTER);
 
@@ -314,6 +260,7 @@ public class SupplierFrame extends JFrame {
                 )
         );
 
+        searchField.putClientProperty("JTextField.placeholderText", "Search name, mobile or GSTIN");
         searchField.setToolTipText(
                 "Search supplier name, mobile or GSTIN"
         );
